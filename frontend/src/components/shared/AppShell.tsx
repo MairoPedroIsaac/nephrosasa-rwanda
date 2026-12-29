@@ -115,7 +115,7 @@ export default function AppShell({ children, portal, navItems, profileHref, disp
           </div>
 
           <p className="px-6 mt-9 mb-2 font-mono text-[10px] uppercase tracking-[0.14em] text-gray-500">{t('Menu')}</p>
-          <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto">
+          <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.18)_transparent]">
             {navItems.map((item) => {
               const active = isActive(item.href);
               return (
