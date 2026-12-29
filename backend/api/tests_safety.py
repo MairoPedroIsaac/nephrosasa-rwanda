@@ -1,21 +1,17 @@
 """Tests for the first round of safety fixes. Numbers refer to the security review."""
 import json
-import secrets
+from datetime import timedelta
 from pathlib import Path
-from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.admin.sites import site
-from django.contrib.auth import get_user_model
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APITestCase
 
-from api.models import Consultation, DoctorPatient, DoctorProfile, HealthRecordShare, PatientProfile, VitalLog
+from api.models import Consultation, DoctorPatient, HealthRecordShare, VitalLog
+from api.testing import DOCTOR_FORM, PASSWORD, PATIENT_FORM, ApiTestCase, User
 from config.database_guard import UnsafeDatabaseError, check_database_url
 
-User = get_user_model()
-PASSWORD = secrets.token_urlsafe(16)
 RISK_WORDS = ('risk', 'confidence')
 
 
@@ -46,28 +42,22 @@ class LocalDatabaseTests(SimpleTestCase):
         self.assertEqual(check_database_url(self.REMOTE[0], on_server=True), self.REMOTE[0])
 
 
-class SafetyTestCase(APITestCase):
+class SafetyTestCase(ApiTestCase):
     def setUp(self):
-        mail = patch('api.views.requests.post')
-        self.mail = mail.start()
-        self.mail.return_value.status_code = 202
-        self.addCleanup(mail.stop)
-
-        self.patient = User.objects.create_user('patient', 'patient@example.com', PASSWORD, first_name='Jane', last_name='Smith')
-        self.patient_profile = PatientProfile.objects.create(user=self.patient)
+        super().setUp()
+        self.patient = self.make_patient()
+        self.patient_profile = self.patient.patient_profile
         self.verified = self.make_doctor('verified', True)
         self.unverified = self.make_doctor('unverified', False)
         self.vitals = VitalLog.objects.create(
             patient=self.patient_profile, systolic_bp=150, diastolic_bp=95, blood_sugar=5.5,
             ai_risk_score='LOW', confidence_percentage=21,
         )
-        self.share = HealthRecordShare.objects.create(patient=self.patient, token='existing-token')
+        self.share = HealthRecordShare.objects.create(
+            patient=self.patient, token='existing-token', expires_at=timezone.now() + timedelta(hours=1),
+        )
         for doctor in (self.verified, self.unverified):
-            DoctorPatient.objects.create(doctor=doctor, patient=self.patient, share_token=self.share.token)
-
-    def make_doctor(self, name, is_verified):
-        user = User.objects.create_user(name, f'{name}@example.com', PASSWORD, role='doctor', user_type='DOCTOR')
-        return DoctorProfile.objects.create(user=user, full_name=name, rmdc_number=name, is_verified=is_verified)
+            DoctorPatient.objects.create(doctor=doctor, patient=self.patient)
 
     def book(self, doctor):
         return Consultation.objects.create(
@@ -84,9 +74,10 @@ class SafetyTestCase(APITestCase):
 class SharedRecordContentTests(SafetyTestCase):
     """4 and 5: correct unit, no invented diagnosis."""
 
-    @override_settings(RECORD_SHARING_ENABLED=True)
     def test_shared_record_is_self_reported_in_mmol(self):
-        response = self.client.get(f'/api/shared-record/{self.share.token}/')
+        self.client.force_authenticate(self.verified.user)
+        link = DoctorPatient.objects.get(doctor=self.verified)
+        response = self.client.get(f'/api/doctor/patients/{link.id}/record/')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['blood_sugar_unit'], 'mmol/L')
         self.assertTrue(response.data['self_reported'])
@@ -109,7 +100,7 @@ class HiddenRiskScoreTests(SafetyTestCase):
         self.client.force_authenticate(self.patient)
         self.client.post('/api/vitals/log/', {'systolic_bp': 200, 'diastolic_bp': 120, 'blood_sugar': 20}, format='json')
         self.client.force_authenticate(None)
-        self.client.post('/api/auth/register/', {'email': 'new@example.com', 'password': PASSWORD}, format='json')
+        self.client.post('/api/auth/register/', PATIENT_FORM, format='json')
         self.assertEqual(self.mail.call_count, 2)
         for call in self.mail.call_args_list:
             body = json.dumps(call.kwargs['json']).lower()
@@ -132,56 +123,49 @@ class HiddenRiskScoreTests(SafetyTestCase):
         self.assertIn('mmol/L', admin.get_form(request).base_fields['blood_sugar'].help_text)
 
 
+@override_settings(RECORD_SHARING_ENABLED=False)
 class PausedSharingTests(SafetyTestCase):
-    """7: no share link works, old or new, and nothing is deleted."""
+    """7: sharing can still be switched off at once with one setting, without deleting anything."""
 
     def assertPaused(self, response):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.data['code'], 'sharing_paused')
         self.assertNotIn(self.share.token, response.content.decode())
 
-    def test_existing_and_unknown_links_answer_the_same(self):
-        existing = self.client.get(f'/api/shared-record/{self.share.token}/')
-        self.assertPaused(existing)
-        self.assertEqual(existing.data, self.client.get('/api/shared-record/unknown/').data)
-
     def test_patient_cannot_create_or_read_links(self):
         self.client.force_authenticate(self.patient)
-        self.assertPaused(self.client.post('/api/patient/generate-share-token/'))
-        self.assertPaused(self.client.get('/api/patient/share-token/'))
+        self.assertPaused(self.client.post('/api/patient/share-link/'))
+        self.assertPaused(self.client.get('/api/patient/share-link/'))
         self.share.refresh_from_db()
         self.assertTrue(self.share.is_active)
-        self.assertEqual(HealthRecordShare.objects.count(), 1)
 
-    def test_doctor_cannot_use_or_receive_links(self):
+    def test_doctor_cannot_use_links_or_open_records(self):
         self.client.force_authenticate(self.verified.user)
+        link = DoctorPatient.objects.get(doctor=self.verified)
         self.assertPaused(self.client.post('/api/doctor/add-patient/', {'token': self.share.token}, format='json'))
-        self.assertNotIn(self.share.token, self.client.get('/api/doctor/my-patients/').content.decode())
+        self.assertPaused(self.client.get(f'/api/doctor/patients/{link.id}/record/'))
 
 
 class DoctorVerificationTests(SafetyTestCase):
     """8 and 15: registration works, and unverified doctors see nothing about patients."""
 
     def test_new_doctor_starts_blocked(self):
-        response = self.client.post('/api/auth/register/doctor/', {
-            'email': 'newdoc@example.com', 'password': PASSWORD, 'first_name': 'New', 'last_name': 'Doc',
-            'full_name': 'New Doc', 'rmdc_number': 'RMDC999', 'is_verified': True,
-        }, format='json')
+        response = self.client.post('/api/auth/register/doctor/', {**DOCTOR_FORM, 'is_verified': True}, format='json')
         self.assertEqual(response.status_code, 201)
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
         self.assertFalse(self.client.get('/api/doctor/dashboard/').data['is_verified'])
         self.assertEqual(self.client.get('/api/doctor/my-patients/').status_code, 403)
 
     def test_unverified_doctor_is_blocked_everywhere(self):
         booking = self.book(self.unverified)
         self.client.force_authenticate(self.unverified.user)
-        with override_settings(RECORD_SHARING_ENABLED=True):
-            responses = [
-                self.client.get('/api/doctor/my-patients/'),
-                self.client.get('/api/doctor/schedule/'),
-                self.client.post('/api/doctor/add-patient/', {'token': self.share.token}, format='json'),
-                self.client.patch(f'/api/doctor/consultation/{booking.id}/update/', {'status': 'completed'}, format='json'),
-            ]
+        link = DoctorPatient.objects.get(doctor=self.unverified)
+        responses = [
+            self.client.get('/api/doctor/my-patients/'),
+            self.client.get('/api/doctor/schedule/'),
+            self.client.get(f'/api/doctor/patients/{link.id}/record/'),
+            self.client.post('/api/doctor/add-patient/', {'token': self.share.token}, format='json'),
+            self.client.patch(f'/api/doctor/consultation/{booking.id}/update/', {'status': 'completed'}, format='json'),
+        ]
         for response in responses:
             self.assertEqual(response.status_code, 403)
             self.assertNotIn('Jane', response.content.decode())

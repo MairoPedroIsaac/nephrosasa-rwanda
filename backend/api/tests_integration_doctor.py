@@ -1,23 +1,13 @@
-import secrets
-
-from django.test import override_settings
-from rest_framework.test import APITestCase
-from django.contrib.auth import get_user_model
 from api.models import DoctorProfile, PatientProfile, Consultation
-from unittest.mock import patch
-from rest_framework_simplejwt.tokens import RefreshToken
+from api.testing import DOCTOR_FORM, PASSWORD, ApiTestCase, User
 
-User = get_user_model()
 
-# A new random password for every test run
-PASSWORD = secrets.token_urlsafe(16)
-
-class DoctorIntegrationTests(APITestCase):
+class DoctorIntegrationTests(ApiTestCase):
 
     def setUp(self):
+        super().setUp()
         self.register_doctor_url = '/api/auth/register/doctor/'
         self.dashboard_url = '/api/doctor/dashboard/'
-        self.generate_token_url = '/api/patient/generate-share-token/'
         self.book_consultation_url = '/api/consultations/book/'
         self.profile_update_url = '/api/auth/profile/update/'
         
@@ -52,29 +42,13 @@ class DoctorIntegrationTests(APITestCase):
         self.patient_profile = PatientProfile.objects.create(user=self.patient_user)
 
     def authenticate_as_doctor(self):
-        refresh = RefreshToken.for_user(self.doctor_user)
-        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {refresh.access_token}')
+        self.client.force_authenticate(self.doctor_user)
         
     def authenticate_as_patient(self):
-        refresh = RefreshToken.for_user(self.patient_user)
-        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {refresh.access_token}')
+        self.client.force_authenticate(self.patient_user)
 
-    @patch('api.views.requests.post')
-    def test_doctor_register_success(self, mock_post):
-        mock_post.return_value.status_code = 202
-        
-        data = {
-            'email': 'newdoc@example.com',
-            'password': PASSWORD,
-            'first_name': 'New',
-            'last_name': 'Doc',
-            'full_name': 'New Doc',
-            'rmdc_number': 'RMDC999',
-            'specialty': 'Urology',
-            'phone_number': '1234567890'
-        }
-        
-        response = self.client.post(self.register_doctor_url, data, format='json')
+    def test_doctor_register_success(self):
+        response = self.client.post(self.register_doctor_url, DOCTOR_FORM, format='json')
         self.assertEqual(response.status_code, 201)
         
         # Verify doctor is created and UNVERIFIED by default
@@ -86,40 +60,32 @@ class DoctorIntegrationTests(APITestCase):
         self.assertEqual(new_doc_profile.rmdc_number, 'RMDC999')
 
     def test_doctor_dashboard_requires_auth(self):
-        self.client.credentials() # clear auth
+        self.client.force_authenticate(None)
         response = self.client.get(self.dashboard_url)
         self.assertEqual(response.status_code, 401)
 
-    @override_settings(RECORD_SHARING_ENABLED=True)
     def test_qr_scan_valid_token_returns_patient_data(self):
-        # Generate token as patient
         self.authenticate_as_patient()
-        gen_response = self.client.post(self.generate_token_url, format='json')
-        self.assertEqual(gen_response.status_code, 200)
-        token = gen_response.data['token']
-        
-        # Scan as doctor
-        self.authenticate_as_doctor()
-        scan_url = f'/api/shared-record/{token}/'
-        scan_response = self.client.get(scan_url)
-        self.assertEqual(scan_response.status_code, 200)
-        
-        # Validate patient info in response
-        self.assertEqual(scan_response.data['patient_name'], 'Jane Smith')
+        token = self.client.post('/api/patient/share-link/').data['token']
 
-    @override_settings(RECORD_SHARING_ENABLED=True)
+        self.authenticate_as_doctor()
+        added = self.client.post('/api/doctor/add-patient/', {'token': token}, format='json')
+        self.assertEqual(added.status_code, 201)
+        record = self.client.get(f"/api/doctor/patients/{added.data['id']}/record/")
+        self.assertEqual(record.status_code, 200)
+        self.assertEqual(record.data['patient_name'], 'Jane Smith')
+
     def test_qr_scan_invalid_token_fails(self):
         self.authenticate_as_doctor()
-        scan_url = '/api/shared-record/fake-invalid-token-123/'
-        scan_response = self.client.get(scan_url)
-        self.assertEqual(scan_response.status_code, 404)
+        response = self.client.post('/api/doctor/add-patient/', {'token': 'fake-invalid-token-123'}, format='json')
+        self.assertEqual(response.status_code, 404)
 
     def test_book_consultation_success(self):
         self.authenticate_as_patient()
         data = {
             'doctor_id': self.doctor_profile.id,
             'consultation_type': 'virtual',
-            'scheduled_date': '2026-08-01',
+            'scheduled_date': '2030-08-01',
             'scheduled_time': '10:00 AM',
             'notes': 'Routine checkup'
         }
@@ -138,7 +104,7 @@ class DoctorIntegrationTests(APITestCase):
             patient=self.patient_user,
             doctor=self.doctor_profile,
             consultation_type='virtual',
-            scheduled_date='2026-08-01',
+            scheduled_date='2030-08-01',
             scheduled_time='10:00 AM',
             status='pending'
         )

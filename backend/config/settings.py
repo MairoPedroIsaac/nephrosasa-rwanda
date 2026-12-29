@@ -20,10 +20,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-temporary-key-change-this')
+# Render sets RENDER=true on the live server, both while building and running
+ON_SERVER = os.getenv('RENDER', '').lower() == 'true'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG', 'True') == 'True'
+SECRET_KEY = os.getenv('SECRET_KEY', '')
+if not SECRET_KEY:
+    raise ImproperlyConfigured('SECRET_KEY is missing. Set it in Render, or locally copy backend/.env.example to backend/.env.')
+if ON_SERVER and SECRET_KEY.startswith(('django-insecure', 'local-development')):
+    raise ImproperlyConfigured('SECRET_KEY in Render is a sample value that is public on GitHub. Generate a new one in Render.')
+
+# Off unless switched on for local work. It can never be on for the live server.
+DEBUG = os.getenv('DEBUG', 'False') == 'True' and not ON_SERVER
 
 ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
@@ -83,9 +90,8 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
-# Render sets RENDER=true on the live server. Everywhere else, only a database
-# on this computer is allowed, so local work can never touch patient data.
-ON_SERVER = os.getenv('RENDER', '').lower() == 'true'
+# Away from the live server, only a database on this computer is allowed,
+# so local work can never touch patient data.
 _DATABASE_URL = os.getenv('DATABASE_URL') or f'sqlite:///{BASE_DIR}/db.sqlite3'
 try:
     check_database_url(_DATABASE_URL, ON_SERVER)
@@ -115,6 +121,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    },
+    {
+        'NAME': 'api.validators.NotExposedPasswordValidator',
     },
 ]
 
@@ -146,38 +155,48 @@ AUTH_USER_MODEL = 'api.CustomUser'
 # REST Framework settings
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'api.authentication.CookieJWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
+    # Limits per caller. Repeated wrong passwords also lock the account for a while (api/login_limits.py)
+    'DEFAULT_THROTTLE_RATES': {
+        'login': '20/min',
+        'register': '30/hour',
+        'password_reset': '20/hour',
+        'reset_email': '5/hour',
+        'share_code': '30/min',
+    },
 }
 
 
 # JWT settings
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
-    'ROTATE_REFRESH_TOKENS': False,
-    'BLACKLIST_AFTER_ROTATION': False,
-    'AUTH_HEADER_TYPES': ('Bearer',),
+    # Tokens stop working as soon as the password changes
+    'CHECK_REVOKE_TOKEN': True,
 }
 
 AUTHENTICATION_BACKENDS = [
+    # The only backend, so nothing gets around the login lock
     'api.backends.EmailOrUsernameModelBackend',
-    'django.contrib.auth.backends.ModelBackend',
 ]
 
 
-# CORS settings - allows frontend to access backend
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    os.getenv('FRONTEND_URL', 'http://localhost:3000'),
-]
+# The website calls this API through its own address (see rewrites in frontend/next.config.ts),
+# so no other website needs access.
+FRONTEND_URL = os.getenv('FRONTEND_URL', '' if ON_SERVER else 'http://localhost:3000').rstrip('/')
+if not FRONTEND_URL:
+    raise ImproperlyConfigured('FRONTEND_URL is missing in Render. Links in emails need it.')
+CORS_ALLOWED_ORIGINS = [FRONTEND_URL]
 
-CORS_ALLOW_CREDENTIALS = True
+# Cookies travel only over HTTPS on the live server
+SESSION_COOKIE_SECURE = ON_SERVER
+CSRF_COOKIE_SECURE = ON_SERVER
 
 
 # Mobile Money API Settings (you'll add real keys later)
@@ -186,9 +205,15 @@ MTN_API_SECRET = os.getenv('MTN_API_SECRET', '')
 AIRTEL_API_KEY = os.getenv('AIRTEL_API_KEY', '')
 AIRTEL_API_SECRET = os.getenv('AIRTEL_API_SECRET', '')
 
-# Record sharing is paused until links expire and require a verified doctor.
-# While this is False every share link, including existing ones, stops working.
-RECORD_SHARING_ENABLED = False
+# Share links last this long and open only for a logged-in, verified doctor.
+# Set RECORD_SHARING_ENABLED=False in Render to switch all sharing off at once.
+RECORD_SHARING_ENABLED = os.getenv('RECORD_SHARING_ENABLED', 'True') == 'True'
+SHARE_LINK_LIFETIME = timedelta(hours=24)
 
-# SendGrid Email API Settings
+# Saved with each new account. Change it whenever the privacy policy changes.
+PRIVACY_POLICY_VERSION = '2026-12-29'
+
+# Email (SendGrid)
 SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY', '')
+EMAIL_FROM_ADDRESS = os.getenv('EMAIL_FROM_ADDRESS', 'isaacmairopedro@gmail.com')
+EMAIL_IN_BACKGROUND = True

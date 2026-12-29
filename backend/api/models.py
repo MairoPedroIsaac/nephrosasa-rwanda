@@ -1,6 +1,8 @@
 import uuid
 from django.db import models
 from django.contrib.auth.models import AbstractUser
+from django.db.models.functions import Lower
+from django.utils import timezone
 
 class CustomUser(AbstractUser):
     USER_TYPE_CHOICES = (
@@ -20,11 +22,21 @@ class CustomUser(AbstractUser):
     phone_number = models.CharField(max_length=15, blank=True, null=True)
     profile_picture = models.ImageField(upload_to='profiles/', null=True, blank=True)
 
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            # "Jean@example.com" and "jean@example.com" are the same person
+            models.UniqueConstraint(Lower('email'), name='unique_email_any_case'),
+            models.UniqueConstraint(Lower('username'), name='unique_username_any_case'),
+        ]
+
 class PatientProfile(models.Model):
     user = models.OneToOneField(CustomUser, on_delete=models.CASCADE, related_name='patient_profile')
     date_of_birth = models.DateField(null=True, blank=True)
     national_id = models.CharField(max_length=20, unique=True, null=True, blank=True)
     assigned_doctor = models.ForeignKey('DoctorProfile', on_delete=models.SET_NULL, null=True, blank=True, related_name='patients')
+    # db_default lets the previous version keep working if this release is rolled back
+    emergency_contact_name = models.CharField(max_length=150, blank=True, default='', db_default='')
+    emergency_contact_phone = models.CharField(max_length=15, blank=True, default='', db_default='')
     
     def __str__(self):
         return f"Patient: {self.user.get_full_name()}"
@@ -44,7 +56,7 @@ class VitalLog(models.Model):
     patient = models.ForeignKey(PatientProfile, on_delete=models.CASCADE, related_name='vital_logs')
     systolic_bp = models.IntegerField(help_text="Systolic Blood Pressure (mmHg)")
     diastolic_bp = models.IntegerField(help_text="Diastolic Blood Pressure (mmHg)")
-    blood_sugar = models.FloatField(help_text="Blood Sugar Level (mg/dL)")
+    blood_sugar = models.FloatField(help_text="Blood Sugar Level (mmol/L)")
     recorded_at = models.DateTimeField(auto_now_add=True)
     
     # Clinic Lab Results (Optional)
@@ -69,6 +81,12 @@ class HealthRecordShare(models.Model):
     token = models.CharField(max_length=255, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
+    # Links made before expiry existed have no date here and never work again
+    expires_at = models.DateTimeField(null=True, blank=True)
+
+    @classmethod
+    def usable(cls):
+        return cls.objects.filter(is_active=True, expires_at__gt=timezone.now(), patient__is_active=True)
     
     def __str__(self):
         return f"Share Token for {self.patient.username}"
@@ -110,3 +128,21 @@ class DoctorPatient(models.Model):
 
     def __str__(self):
         return f"Dr. {self.doctor.full_name} - {self.patient.get_full_name()}"
+
+
+class PolicyConsent(models.Model):
+    """When a user accepted the privacy policy, and which version."""
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='policy_consents')
+    policy_version = models.CharField(max_length=20)
+    accepted_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.user.username} accepted {self.policy_version}"
+
+
+class LoginAttempt(models.Model):
+    """Recent wrong passwords for one account, kept for a day."""
+    key = models.CharField(max_length=64, unique=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+    last_failure = models.DateTimeField()
+    locked_until = models.DateTimeField(null=True, blank=True)

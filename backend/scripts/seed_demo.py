@@ -14,9 +14,8 @@ from django.conf import settings
 from django.utils import timezone
 
 import os
-import uuid
 
-from api.models import Consultation, CustomUser, DoctorPatient, DoctorProfile, HealthRecordShare, PatientProfile, VitalLog
+from api.models import Consultation, CustomUser, DoctorPatient, DoctorProfile, PatientProfile, VitalLog
 
 engine = settings.DATABASES['default']['ENGINE']
 if 'sqlite' not in engine:
@@ -48,13 +47,8 @@ dprofile, _ = DoctorProfile.objects.get_or_create(
 )
 pprofile.assigned_doctor = dprofile
 pprofile.save()
-# The patient shares their record with the doctor, the same as scanning their QR code
-share = HealthRecordShare.objects.filter(patient=patient, is_active=True).first()
-if share is None:
-    share = HealthRecordShare.objects.create(patient=patient, token=str(uuid.uuid4()))
-link, _ = DoctorPatient.objects.get_or_create(doctor=dprofile, patient=patient)
-link.share_token = share.token
-link.save()
+# The doctor already has access, as if they had scanned the patient's QR code
+DoctorPatient.objects.get_or_create(doctor=dprofile, patient=patient)
 
 # Readings: blood pressure creeping up over six months
 VitalLog.objects.filter(patient=pprofile).delete()
