@@ -3,8 +3,9 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import apiClient from '@/lib/api';
+import apiClient, { errorMessage } from '@/lib/api';
 import { ArrowLeft, Shield, Zap, Smartphone, Mail, Check } from 'lucide-react';
+import { t } from '@/lib/i18n';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -16,15 +17,15 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setError('');
     if (!email.includes('@')) {
-      setError('Please enter a valid email address.');
+      setError(t('Please enter a valid email address.'));
       return;
     }
     setLoading(true);
     try {
       await apiClient.post('/auth/password-reset/', { email });
       setSuccess(true);
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Could not send the reset link. Please try again.');
+    } catch (err) {
+      setError(errorMessage(err, t('Could not send the reset link. Please try again.')));
     } finally {
       setLoading(false);
     }
@@ -38,7 +39,7 @@ export default function ForgotPasswordPage() {
         <div className="absolute inset-0 z-0">
           <Image
             src="/images/registeration/registeration-image.jpg"
-            alt="Healthcare professional in Rwanda - NephroSasa Rwanda"
+            alt={t('Healthcare professional in Rwanda - NephroSasa Rwanda')}
             fill
             priority
             className="object-cover object-[center_25%]"
@@ -59,9 +60,9 @@ export default function ForgotPasswordPage() {
                   <div className="p-3 bg-white/25 rounded-lg mb-3">
                     <Shield size={24} className="text-white" />
                   </div>
-                  <h3 className="font-bold text-white text-lg mb-2">Bank-Level Security</h3>
+                  <h3 className="font-bold text-white text-lg mb-2">{t('Private by Default')}</h3>
                   <p className="text-white/90 text-sm leading-relaxed">
-                    256-bit military-grade encryption
+                    {t('Only doctors you choose can open your record')}
                   </p>
                 </div>
               </div>
@@ -71,9 +72,9 @@ export default function ForgotPasswordPage() {
                   <div className="p-3 bg-white/25 rounded-lg mb-3">
                     <Zap size={24} className="text-white" />
                   </div>
-                  <h3 className="font-bold text-white text-lg mb-2">24/7 Access</h3>
+                  <h3 className="font-bold text-white text-lg mb-2">{t('All Your Readings')}</h3>
                   <p className="text-white/90 text-sm leading-relaxed">
-                    Health records available anytime
+                    {t('Your health history in one place')}
                   </p>
                 </div>
               </div>
@@ -83,9 +84,9 @@ export default function ForgotPasswordPage() {
                   <div className="p-3 bg-white/25 rounded-lg mb-3">
                     <Smartphone size={24} className="text-white" />
                   </div>
-                  <h3 className="font-bold text-white text-lg mb-2">Mobile Payments</h3>
+                  <h3 className="font-bold text-white text-lg mb-2">{t('Online Bookings')}</h3>
                   <p className="text-white/90 text-sm leading-relaxed">
-                    MTN & Airtel Money integration
+                    {t('Ask a verified nephrologist for a time')}
                   </p>
                 </div>
               </div>
@@ -95,22 +96,22 @@ export default function ForgotPasswordPage() {
             <div className="flex flex-col items-center">
               <div className="inline-flex items-center gap-3 bg-white/25 backdrop-blur-sm px-6 py-3 rounded-full border border-white/30 mb-5">
                 <Check size={18} className="text-white" />
-                <span className="text-lg font-semibold">Trusted by 1,000+ Rwandans</span>
+                <span className="text-lg font-semibold">{t('Made in Rwanda, for Rwanda')}</span>
               </div>
 
               {/* Bottom Trust Indicators */}
               <div className="flex items-center justify-center gap-6 lg:gap-8">
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                  <span className="text-white/95 font-medium">Ministry of Health Approved</span>
+                  <span className="text-white/95 font-medium">{t('Free for patients')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                  <span className="text-white/95 font-medium">RDPA Compliant</span>
+                  <span className="text-white/95 font-medium">{t('Encrypted connection')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                  <span className="text-white/95 font-medium">Secure Infrastructure</span>
+                  <span className="text-white/95 font-medium">{t('Secure Infrastructure')}</span>
                 </div>
               </div>
             </div>
@@ -125,9 +126,9 @@ export default function ForgotPasswordPage() {
                   <div className="p-2 bg-white/25 rounded-lg mb-2">
                     <Shield size={20} className="text-white" />
                   </div>
-                  <h3 className="font-bold text-white text-sm mb-1">Bank-Level Security</h3>
+                  <h3 className="font-bold text-white text-sm mb-1">{t('Private by Default')}</h3>
                   <p className="text-white/90 text-xs">
-                    256-bit military-grade encryption
+                    {t('Only doctors you choose can open your record')}
                   </p>
                 </div>
               </div>
@@ -140,7 +141,7 @@ export default function ForgotPasswordPage() {
               <div className="bg-white/20 backdrop-blur-sm px-4 py-2 rounded-full border border-white/30 mb-4">
                 <div className="flex items-center gap-2">
                   <Check size={14} className="text-white" />
-                  <span className="text-sm font-medium">Trusted by 1,000+ Rwandans</span>
+                  <span className="text-sm font-medium">{t('Made in Rwanda, for Rwanda')}</span>
                 </div>
               </div>
             </div>
@@ -157,7 +158,7 @@ export default function ForgotPasswordPage() {
             className="inline-flex items-center gap-2 text-gray-500 dark:text-gray-400 hover:text-primary dark:hover:text-primary font-medium transition-colors"
           >
             <ArrowLeft size={20} />
-            Back to login
+            {t('Back to login')}
           </Link>
         </div>
 
@@ -171,10 +172,10 @@ export default function ForgotPasswordPage() {
                 </div>
               </div>
               <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">
-                Reset Password
+                {t('Reset Password')}
               </h2>
               <p className="text-gray-600 dark:text-gray-400 text-lg">
-                Enter your email to receive a reset link
+                {t('Enter your email to receive a reset link')}
               </p>
             </div>
           </div>
@@ -182,10 +183,10 @@ export default function ForgotPasswordPage() {
           {/* Desktop Header */}
           <div className="hidden lg:block mb-12">
             <h2 className="text-3xl lg:text-4xl font-bold text-gray-900 dark:text-white mb-4">
-              Reset Password
+              {t('Reset Password')}
             </h2>
             <p className="text-gray-600 dark:text-gray-400 text-lg">
-              Enter your email address and we'll send you a link to reset your password.
+              {t("Enter your email address and we'll send you a link to reset your password.")}
             </p>
           </div>
 
@@ -194,14 +195,14 @@ export default function ForgotPasswordPage() {
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Check size={32} className="text-green-600" />
               </div>
-              <h3 className="text-2xl font-bold text-green-800">Check your email</h3>
+              <h3 className="text-2xl font-bold text-green-800">{t('Check your email')}</h3>
               <p className="text-green-700 text-lg">
-                If an account exists for <strong>{email}</strong>, a reset link is on its way. It works once and expires in 3 days.
+                {t('If an account exists for')}{' '}<strong>{email}</strong>{t(', a reset link is on its way. It works once and expires in 3 days.')}
               </p>
               <div className="pt-6">
                 <Link href="/en/login">
                   <button className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold text-lg py-4 rounded-xl transition-colors">
-                    Return to Login
+                    {t('Return to Login')}
                   </button>
                 </Link>
               </div>
@@ -221,7 +222,7 @@ export default function ForgotPasswordPage() {
 
               <div>
                 <label htmlFor="email" className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-3">
-                  Email Address *
+                  {t('Email Address *')}
                 </label>
                 <div className="relative">
                   <div className="absolute left-1 top-1 bottom-1 w-12 flex items-center justify-center bg-gray-50 dark:bg-gray-900 rounded-l-xl pointer-events-none">
@@ -247,11 +248,11 @@ export default function ForgotPasswordPage() {
                 {loading ? (
                   <span className="flex items-center justify-center">
                     <span className="animate-spin h-6 w-6 border-2 border-white border-t-transparent rounded-full mr-3"></span>
-                    Sending link...
+                    {t('Sending link...')}
                   </span>
                 ) : (
                   <span className="flex items-center justify-center">
-                    Send Reset Link
+                    {t('Send Reset Link')}
                   </span>
                 )}
               </button>
@@ -265,11 +266,11 @@ export default function ForgotPasswordPage() {
                 <Shield size={22} className="text-gray-600 dark:text-gray-300" />
               </div>
               <p className="text-base text-gray-600 dark:text-gray-400 font-semibold">
-                256-bit encrypted health data protection
+                {t('Your details are sent over an encrypted connection')}
               </p>
             </div>
             <p className="text-sm text-gray-500 dark:text-gray-500 text-center">
-              Compliant with Rwanda's Data Protection Law No. 058/2021
+              {t('Read our privacy policy to see what we keep and why')}
             </p>
           </div>
         </div>

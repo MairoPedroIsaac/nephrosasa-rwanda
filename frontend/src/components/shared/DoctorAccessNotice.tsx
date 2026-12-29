@@ -1,8 +1,11 @@
+import axios from 'axios';
 import { ShieldAlert } from 'lucide-react';
+import { errorMessage } from '@/lib/api';
+import { t } from '@/lib/i18n';
 
 /** The server's reason for refusing a doctor page, or null when it did not refuse. */
-export const accessDeniedReason = (err: any): string | null =>
-  err?.response?.status === 403 ? err.response.data?.detail || err.response.data?.error || 'You do not have access to this page.' : null;
+export const accessDeniedReason = (error: unknown): string | null =>
+  axios.isAxiosError(error) && error.response?.status === 403 ? errorMessage(error, t('You do not have access to this page.')) : null;
 
 export default function DoctorAccessNotice({ reason }: { reason: string }) {
   return (

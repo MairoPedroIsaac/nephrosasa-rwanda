@@ -5,15 +5,11 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { LogOut, Menu, X, Sun, Moon, User, LucideIcon } from 'lucide-react';
-import { getCurrentUser, logout } from '@/lib/auth';
-import { API_URL } from '@/lib/api';
+import { getCurrentUser, logout, type User as SessionUser } from '@/lib/auth';
+import EmailCheckBanner from '@/components/shared/EmailCheckBanner';
 import { getLang, setLang, Lang, LANGS } from '@/lib/translate';
-
-const getImageUrl = (url: string | null | undefined) => {
-  if (!url) return '';
-  if (url.startsWith('http') || url.startsWith('blob:') || url.startsWith('data:')) return url;
-  return `${API_URL.replace('/api', '')}${url.startsWith('/') ? '' : '/'}${url}`;
-};
+import ProfilePhoto from '@/components/shared/ProfilePhoto';
+import { t } from '@/lib/i18n';
 
 export interface NavItem {
   name: string;
@@ -26,7 +22,7 @@ interface AppShellProps {
   portal: 'Patient' | 'Doctor';
   navItems: NavItem[];
   profileHref: string;
-  displayName: (user: any) => string;
+  displayName: (user: SessionUser | null) => string;
 }
 
 /**
@@ -36,12 +32,18 @@ interface AppShellProps {
 export default function AppShell({ children, portal, navItems, profileHref, displayName }: AppShellProps) {
   const pathname = usePathname();
 
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
   const [open, setOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
 
   useEffect(() => {
-    setUser(getCurrentUser());
+    const current = getCurrentUser();
+    const home = current?.user_type === 'DOCTOR' ? 'Doctor' : 'Patient';
+    if (!current || home !== portal) {
+      window.location.replace(current ? `/en/${home.toLowerCase()}/dashboard` : '/en/login');
+      return;
+    }
+    setUser(current);
     const handleUserUpdate = () => setUser(getCurrentUser());
     window.addEventListener('userProfileUpdated', handleUserUpdate);
 
@@ -53,7 +55,7 @@ export default function AppShell({ children, portal, navItems, profileHref, disp
       document.documentElement.classList.remove('dark');
     }
     return () => window.removeEventListener('userProfileUpdated', handleUserUpdate);
-  }, []);
+  }, [portal]);
 
   const toggleTheme = () => {
     const next = !isDarkMode;
@@ -82,12 +84,12 @@ export default function AppShell({ children, portal, navItems, profileHref, disp
       {/* Mobile top bar */}
       <div className="lg:hidden fixed top-0 inset-x-0 h-16 z-30 flex items-center justify-between px-4 bg-white/90 dark:bg-ink/90 backdrop-blur-xl border-b border-gray-200 dark:border-white/10">
         <div className="flex items-center gap-2">
-          <button onClick={() => setOpen(!open)} aria-label="Open menu" className="p-2 -ml-2 rounded-full text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10">
+          <button onClick={() => setOpen(!open)} aria-label={t('Open menu')} className="p-2 -ml-2 rounded-full text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10">
             {open ? <X size={22} /> : <Menu size={22} />}
           </button>
           <span translate="no" className="notranslate font-display text-lg font-bold text-gray-900 dark:text-white">NephroSasa Rwanda</span>
         </div>
-        <button onClick={toggleTheme} aria-label="Toggle dark mode" className="p-2 rounded-full text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10">
+        <button onClick={toggleTheme} aria-label={t('Toggle dark mode')} className="p-2 rounded-full text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10">
           {isDarkMode ? <Sun size={19} /> : <Moon size={19} />}
         </button>
       </div>
@@ -104,15 +106,15 @@ export default function AppShell({ children, portal, navItems, profileHref, disp
               </span>
               <span>
                 <span translate="no" className="notranslate block font-display text-[17px] font-bold leading-none text-white">NephroSasa Rwanda</span>
-                <span className="block mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-gray-500">{portal} portal</span>
+                <span className="block mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-gray-500">{portal === 'Doctor' ? t('Doctor portal') : t('Patient portal')}</span>
               </span>
             </Link>
-            <button onClick={toggleTheme} aria-label="Toggle dark mode" className="hidden lg:grid h-9 w-9 place-items-center rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors">
+            <button onClick={toggleTheme} aria-label={t('Toggle dark mode')} className="hidden lg:grid h-9 w-9 place-items-center rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors">
               {isDarkMode ? <Sun size={17} /> : <Moon size={17} />}
             </button>
           </div>
 
-          <p className="px-6 mt-9 mb-2 font-mono text-[10px] uppercase tracking-[0.14em] text-gray-500">Menu</p>
+          <p className="px-6 mt-9 mb-2 font-mono text-[10px] uppercase tracking-[0.14em] text-gray-500">{t('Menu')}</p>
           <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto">
             {navItems.map((item) => {
               const active = isActive(item.href);
@@ -149,8 +151,7 @@ export default function AppShell({ children, portal, navItems, profileHref, disp
               <Link href={profileHref} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl p-1 hover:bg-white/5 transition-colors">
                 <span className="relative grid h-10 w-10 flex-shrink-0 place-items-center overflow-hidden rounded-full bg-primary text-white font-semibold">
                   {user?.profile_picture ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={getImageUrl(user.profile_picture)} alt="" className="h-full w-full object-cover" />
+                    <ProfilePhoto src={user.profile_picture} alt="" />
                   ) : (
                     initial
                   )}
@@ -163,7 +164,7 @@ export default function AppShell({ children, portal, navItems, profileHref, disp
               </Link>
               <button onClick={() => logout()} className="mt-2 w-full flex items-center justify-center gap-2 rounded-xl py-2 text-sm text-gray-400 hover:text-white hover:bg-red-500/15 transition-colors">
                 <LogOut size={15} />
-                Logout
+                {t('Logout')}
               </button>
             </div>
           </div>
@@ -173,6 +174,7 @@ export default function AppShell({ children, portal, navItems, profileHref, disp
       {open && <div className="fixed inset-0 z-30 bg-ink/60 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)} />}
 
       <main className="flex-1 w-full overflow-y-auto pt-16 lg:pt-0">
+        <EmailCheckBanner user={user} />
         <div className="min-h-full">{children}</div>
       </main>
     </div>

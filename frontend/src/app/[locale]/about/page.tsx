@@ -1,22 +1,13 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import Image from 'next/image';
-import { Heart, Target, Eye, Users, Award, Clock, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Heart, Target, Eye, ArrowLeft, ArrowRight } from 'lucide-react';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 
 export default function AboutPage() {
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [stats, setStats] = useState({
-    patients: 0,
-    facilities: 0,
-    records: 0,
-    duplicateTests: 0
-  });
-  
-  const statsRef = useRef<HTMLDivElement>(null);
-
   const teamMembers = [
     {
       name: 'Dr. Grace Mukamana',
@@ -52,39 +43,6 @@ export default function AboutPage() {
     setCurrentSlide((prev) => (prev - 1 + teamMembers.length) % teamMembers.length);
   };
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          const animateCount = (start: number, end: number, duration: number, setter: (value: number) => void) => {
-            const startTime = Date.now();
-            const updateCount = () => {
-              const elapsed = Date.now() - startTime;
-              const progress = Math.min(elapsed / duration, 1);
-              const current = Math.floor(start + (end - start) * progress);
-              setter(current);
-              if (progress < 1) {
-                requestAnimationFrame(updateCount);
-              }
-            };
-            updateCount();
-          };
-
-          animateCount(0, 1000, 2000, (value) => setStats(prev => ({ ...prev, patients: value })));
-          animateCount(0, 10, 1500, (value) => setStats(prev => ({ ...prev, facilities: value })));
-          animateCount(0, 5000, 2500, (value) => setStats(prev => ({ ...prev, records: value })));
-          animateCount(0, 40, 2000, (value) => setStats(prev => ({ ...prev, duplicateTests: value })));
-        }
-      },
-      { threshold: 0.5 }
-    );
-
-    if (statsRef.current) {
-      observer.observe(statsRef.current);
-    }
-
-    return () => observer.disconnect();
-  }, []);
 
   return (
     <div className="bg-white dark:bg-gray-900 transition-colors">
@@ -126,7 +84,7 @@ export default function AboutPage() {
               </div>
               <h3 className="text-2xl font-bold mb-4">Our Mission</h3>
               <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
-                To provide longitudinal, AI-powered pre-dialysis kidney monitoring, enabling early detection and intervention before Stage 4 or 5 Chronic Kidney Disease.
+                To help people follow their blood pressure, blood sugar and lab results over time, and share them with a nephrologist before Stage 4 or 5 Chronic Kidney Disease.
               </p>
             </Card>
 
@@ -187,65 +145,9 @@ export default function AboutPage() {
                   To solve this, we combined unified longitudinal health records with remote nephrologist consultations.
                 </p>
                 <p className="font-semibold text-gray-900 dark:text-white">
-                  By detecting dangerous trajectories early, we prevent catastrophic dialysis costs and save lives.
+                  Seeing readings over time can help patients and doctors act earlier.
                 </p>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Statistics */}
-      <section ref={statsRef} className="py-20 bg-white dark:bg-gray-900 transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-bold text-gray-900 dark:text-white mb-4">Our Impact in Numbers</h2>
-            <p className="text-xl text-gray-600 dark:text-gray-400">Making a real difference in Rwanda's healthcare system</p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-            <div className="text-center">
-              <div className="flex justify-center mb-4">
-                <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-700 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-200">
-                  <Users size={28} className="text-white" />
-                </div>
-              </div>
-              <h3 className="text-5xl font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent mb-2">
-                {stats.patients.toLocaleString()}+
-              </h3>
-              <p className="text-gray-600 dark:text-gray-400">Patients Protected</p>
-            </div>
-            <div className="text-center">
-              <div className="flex justify-center mb-4">
-                <div className="w-16 h-16 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-200">
-                  <Award size={28} className="text-white" />
-                </div>
-              </div>
-              <h3 className="text-5xl font-bold bg-gradient-to-r from-emerald-500 to-emerald-700 bg-clip-text text-transparent mb-2">
-                {stats.facilities}+
-              </h3>
-              <p className="text-gray-600 dark:text-gray-400">Partner Facilities</p>
-            </div>
-            <div className="text-center">
-              <div className="flex justify-center mb-4">
-                <div className="w-16 h-16 bg-gradient-to-br from-violet-500 to-purple-700 rounded-2xl flex items-center justify-center shadow-lg shadow-violet-200">
-                  <Clock size={28} className="text-white" />
-                </div>
-              </div>
-              <h3 className="text-5xl font-bold bg-gradient-to-r from-violet-500 to-purple-700 bg-clip-text text-transparent mb-2">
-                {stats.records.toLocaleString()}+
-              </h3>
-              <p className="text-gray-600 dark:text-gray-400">Records Managed</p>
-            </div>
-            <div className="text-center">
-              <div className="flex justify-center mb-4">
-                <div className="w-16 h-16 bg-gradient-to-br from-orange-400 to-rose-500 rounded-2xl flex items-center justify-center shadow-lg shadow-orange-200">
-                  <Heart size={28} className="text-white" />
-                </div>
-              </div>
-              <h3 className="text-5xl font-bold bg-gradient-to-r from-orange-400 to-rose-500 bg-clip-text text-transparent mb-2">
-                {stats.duplicateTests}%
-              </h3>
-              <p className="text-gray-600 dark:text-gray-400">Fewer Duplicate Tests</p>
             </div>
           </div>
         </div>
@@ -314,21 +216,21 @@ export default function AboutPage() {
           <div className="text-center mb-12">
             <h2 className="text-4xl font-bold text-gray-900 dark:text-white mb-6">Aligned with Rwanda's Vision 2050</h2>
             <p className="text-xl text-gray-600 dark:text-gray-400 max-w-3xl mx-auto">
-              Working alongside government initiatives to digitize Rwanda's healthcare system
+              How our work fits Rwanda's digital health goals
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <Card className="text-center">
-              <h4 className="font-bold text-lg mb-2">Ministry of Health</h4>
-              <p className="text-gray-600 dark:text-gray-400">Supporting Digital Health Blueprint 2024 implementation</p>
+              <h4 className="font-bold text-lg mb-2 dark:text-white">Ministry of Health</h4>
+              <p className="text-gray-600 dark:text-gray-400">Sets the digital health plans we follow</p>
             </Card>
             <Card className="text-center">
-              <h4 className="font-bold text-lg mb-2">Rwanda Biomedical Center</h4>
-              <p className="text-gray-600 dark:text-gray-400">Collaborating on health data standards and protocols</p>
+              <h4 className="font-bold text-lg mb-2 dark:text-white">Rwanda Biomedical Center</h4>
+              <p className="text-gray-600 dark:text-gray-400">Leads the country's work on non-communicable diseases</p>
             </Card>
             <Card className="text-center">
-              <h4 className="font-bold text-lg mb-2">RISA</h4>
-              <p className="text-gray-600 dark:text-gray-400">Ensuring data protection and privacy compliance</p>
+              <h4 className="font-bold text-lg mb-2 dark:text-white">RISA</h4>
+              <p className="text-gray-600 dark:text-gray-400">Leads Rwanda's digital government services</p>
             </Card>
           </div>
         </div>

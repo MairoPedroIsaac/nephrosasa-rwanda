@@ -1,149 +1,46 @@
-/**
- * Authentication Helper Functions
- * Handles login, logout, and checking authentication status
- */
+import apiClient, { errorMessage } from './api';
+import { t } from './i18n';
+import { clearStoredUser, getCurrentUser, storeUser } from './session';
 
-import apiClient from './api';
+export { getCurrentUser };
+export type { User } from './session';
 
-// TypeScript interface for login credentials
-interface LoginCredentials {
-  email: string;
-  password: string;
-}
+/** True if this browser has a logged-in user. The server still checks every request. */
+export const isAuthenticated = () => getCurrentUser() !== null;
 
-// TypeScript interface for registration data
-interface RegisterData {
-  email: string;
-  password: string;
-  password_confirm: string;
-  phone_number: string;
-  user_type: 'PATIENT' | 'DOCTOR' | 'ADMIN';
-  first_name: string;
-  last_name: string;
-  date_of_birth?: string;
-  national_id?: string;
-}
-
-// TypeScript interface for user data
-export interface User {
-  id: number;
-  email: string;
-  first_name: string;
-  last_name: string;
-  phone_number: string;
-  user_type: 'PATIENT' | 'DOCTOR' | 'ADMIN';
-  role?: 'patient' | 'doctor';
-  date_of_birth?: string;
-  national_id?: string;
-  date_joined?: string;
-  last_login?: string;
-  is_first_login?: boolean;
-}
-
-/**
- * Login function
- * Sends credentials to backend, stores tokens
- */
-export const login = async (credentials: LoginCredentials) => {
+export const login = async ({ email, password }: { email: string; password: string }) => {
   try {
-    const payload = {
-      username: credentials.email,
-      password: credentials.password
-    };
-    const response = await apiClient.post('/auth/login/', payload);
-    
-    // The CustomTokenObtainPairView returns access, refresh, and user
-    const { access, refresh, user, is_first_login } = response.data;
-    
-    // Store tokens in localStorage
-    localStorage.setItem('access_token', access);
-    localStorage.setItem('refresh_token', refresh);
-    
-    // Attach is_first_login to user object so the dashboard can read it
-    const userWithLoginStatus = { ...user, is_first_login };
-    
-    // Store user data
-    localStorage.setItem('user', JSON.stringify(userWithLoginStatus));
-    
-    return { success: true, user: userWithLoginStatus };
-  } catch (error: any) {
-    const errorMsg = error.response?.data?.detail || error.response?.data?.message || 'Invalid email or password. Please try again.';
+    const { data } = await apiClient.post('/auth/login/', { email, password });
+    clearStoredUser();
+    const user = { ...data.user, is_first_login: data.is_first_login };
+    storeUser(user);
+    return { success: true as const, user };
+  } catch (error) {
+    return { success: false as const, error: errorMessage(error, t('We could not log you in. Please try again.')) };
+  }
+};
+
+export const register = async (role: 'patient' | 'doctor', details: Record<string, unknown>) => {
+  try {
+    const { data } = await apiClient.post(role === 'doctor' ? '/auth/register/doctor/' : '/auth/register/', details);
+    clearStoredUser();
+    storeUser({ ...data.user, is_first_login: true });
+    return { success: true as const };
+  } catch (error) {
     return {
-      success: false,
-      error: errorMsg,
+      success: false as const,
+      error: errorMessage(error, t('We could not create your account. Please check your details and try again.')),
     };
   }
 };
 
-/**
- * Register function
- * Creates new user account
- */
-export const register = async (data: RegisterData) => {
+/** Cancel the session on the server too, so a copied login stops working. */
+export const logout = async () => {
   try {
-    const response = await apiClient.post('/auth/register/', data);
-    
-    return { success: true, data: response.data };
-  } catch (error: any) {
-    let errorMsg = 'Registration failed. Please try again.';
-    
-    if (error.response?.data?.errors) {
-      // Extract the first error message from the object
-      const errors = error.response.data.errors;
-      const firstKey = Object.keys(errors)[0];
-      if (firstKey) {
-        errorMsg = `${firstKey}: ${errors[firstKey][0] || errors[firstKey]}`;
-      }
-    } else if (error.response?.data?.message) {
-      errorMsg = error.response.data.message;
-    }
-    
-    return {
-      success: false,
-      error: errorMsg,
-    };
-  }
-};
-
-/**
- * Logout function
- * Removes tokens and redirects to login
- */
-export const logout = () => {
-  localStorage.removeItem('access_token');
-  localStorage.removeItem('refresh_token');
-  localStorage.removeItem('user');
-  window.location.href = '/login';
-};
-
-/**
- * Check if user is authenticated
- */
-export const isAuthenticated = (): boolean => {
-  // Check if access token exists
-  const token = localStorage.getItem('access_token');
-  return !!token; // !! converts to boolean (true if exists, false if null)
-};
-
-/**
- * Get current user from localStorage
- */
-export const getCurrentUser = (): User | null => {
-  const userStr = localStorage.getItem('user');
-  
-  if (!userStr) return null;
-  
-  try {
-    return JSON.parse(userStr);
+    await apiClient.post('/auth/logout/', {}, { timeout: 8000 });
   } catch {
-    return null;
+    // Offline or asleep: this device still forgets the user
   }
-};
-
-/**
- * Get user type (PATIENT, DOCTOR, ADMIN)
- */
-export const getUserType = (): string | null => {
-  const user = getCurrentUser();
-  return user?.user_type || null;
+  clearStoredUser();
+  window.location.assign('/en/login');
 };

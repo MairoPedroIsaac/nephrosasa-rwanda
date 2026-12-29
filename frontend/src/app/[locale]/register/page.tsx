@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { User, Stethoscope, ArrowRight, Shield, QrCode } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import { t } from '@/lib/i18n';
 
 export default function RegisterChoicePage() {
   return (
@@ -14,10 +15,10 @@ export default function RegisterChoicePage() {
         <div className="text-center mb-10 md:mb-12">
          
           <h1 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-4">
-            Join NephroSasa Rwanda
+            {t('Join NephroSasa Rwanda')}
           </h1>
           <p className="text-lg md:text-xl text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
-            Select your account type to get started. Monitor your kidney health proactively.
+            {t('Select your account type to get started. Monitor your kidney health proactively.')}
           </p>
         </div>
 
@@ -30,12 +31,11 @@ export default function RegisterChoicePage() {
               </div>
               
               <h2 className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white mb-3 md:mb-4">
-                I'm a Patient
+                {t("I'm a Patient")}
               </h2>
               
               <p className="text-gray-600 dark:text-gray-400 mb-4 md:mb-6 text-sm md:text-base">
-                Create a personal account to manage your health records, 
-                get your QR code, and access care anywhere in Rwanda.
+                {t('Log your readings, follow them over time, and share them with a doctor you choose.')}
               </p>
               
               <div className="space-y-3 md:space-y-4 mb-6 md:mb-8 text-left w-full">
@@ -44,8 +44,8 @@ export default function RegisterChoicePage() {
                     <QrCode size={18} className="text-primary" />
                   </div>
                   <div>
-                    <h4 className="font-semibold text-sm md:text-base">QR Code Access</h4>
-                    <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400">One scan at any healthcare facility</p>
+                    <h4 className="font-semibold text-sm md:text-base">{t('QR Code Access')}</h4>
+                    <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400">{t('Show it to your doctor when you choose')}</p>
                   </div>
                 </div>
                 
@@ -54,8 +54,8 @@ export default function RegisterChoicePage() {
                     <Shield size={18} className="text-primary" />
                   </div>
                   <div>
-                    <h4 className="font-semibold text-sm md:text-base">Privacy Control</h4>
-                    <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400">You decide who sees your records</p>
+                    <h4 className="font-semibold text-sm md:text-base">{t('Privacy Control')}</h4>
+                    <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400">{t('You decide who sees your records')}</p>
                   </div>
                 </div>
               </div>
@@ -67,13 +67,13 @@ export default function RegisterChoicePage() {
                   fullWidth 
                   className="group text-sm md:text-base"
                 >
-                  Register as Patient
+                  {t('Register as Patient')}
                   <ArrowRight className="ml-2 group-hover:translate-x-1 transition-transform" size={20} />
                 </Button>
               </Link>
               
               <p className="mt-4 text-xs md:text-sm text-gray-500 dark:text-gray-400">
-                Free forever • No hidden fees
+                {t('Free for patients')}
               </p>
             </div>
           </div>
@@ -86,12 +86,11 @@ export default function RegisterChoicePage() {
               </div>
               
               <h2 className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white mb-3 md:mb-4">
-                I'm a Doctor / Nephrologist
+                {t("I'm a Doctor / Nephrologist")}
               </h2>
               
               <p className="text-gray-600 dark:text-gray-400 mb-4 md:mb-6 text-sm md:text-base">
-                Register your RMDC credentials to monitor patient kidney health, 
-                conduct remote consultations, and receive alerts.
+                {t('Register with your RMDC number to see the readings patients share with you and to take bookings.')}
               </p>
               
               <div className="space-y-3 md:space-y-4 mb-6 md:mb-8 text-left w-full">
@@ -101,8 +100,8 @@ export default function RegisterChoicePage() {
                   </div>
                   
                   <div>
-                    <h4 className="font-semibold text-sm md:text-base">Complete Records</h4>
-                    <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400">Access full patient medical histories</p>
+                    <h4 className="font-semibold text-sm md:text-base">{t('Patient Readings')}</h4>
+                    <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400">{t('See the readings your patients share with you')}</p>
                   </div>
                 </div>
                 
@@ -111,8 +110,8 @@ export default function RegisterChoicePage() {
                     <ArrowRight size={18} className="text-green-600" />
                   </div>
                   <div>
-                    <h4 className="font-semibold text-sm md:text-base">Digital Payments</h4>
-                    <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400">Process MTN & Airtel Mobile Money</p>
+                    <h4 className="font-semibold text-sm md:text-base">{t('Online Bookings')}</h4>
+                    <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400">{t('Patients request a time, and you confirm it')}</p>
                   </div>
                 </div>
               </div>
@@ -124,13 +123,13 @@ export default function RegisterChoicePage() {
                   fullWidth 
                   className="group text-sm md:text-base"
                 >
-                  Register as Doctor
+                  {t('Register as Doctor')}
                   <ArrowRight className="ml-2 group-hover:translate-x-1 transition-transform" size={20} />
                 </Button>
               </Link>
               
               <p className="mt-4 text-xs md:text-sm text-gray-500 dark:text-gray-400">
-                For registered doctors and nephrologists (RMDC required)
+                {t('For registered doctors and nephrologists (RMDC required)')}
               </p>
             </div>
           </div>
@@ -139,9 +138,9 @@ export default function RegisterChoicePage() {
         {/* Already have account */}
         <div className="text-center mt-8 md:mt-12">
           <p className="text-gray-600 dark:text-gray-400 text-sm md:text-base">
-            Already have an account?{' '}
+            {t('Already have an account?')}{' '}
             <Link href="/en/login" className="text-primary font-semibold hover:text-primary-dark">
-              Login here
+              {t('Login here')}
             </Link>
           </p>
         </div>

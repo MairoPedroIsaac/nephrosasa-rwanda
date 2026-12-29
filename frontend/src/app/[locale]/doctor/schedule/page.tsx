@@ -4,8 +4,9 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Calendar as CalendarIcon, Clock, Video, MapPin, Check, Link as LinkIcon, ChevronDown } from 'lucide-react';
 import { isAuthenticated } from '@/lib/auth';
-import apiClient from '@/lib/api';
+import apiClient, { errorMessage } from '@/lib/api';
 import DoctorAccessNotice, { accessDeniedReason } from '@/components/shared/DoctorAccessNotice';
+import { dateLocale, t } from '@/lib/i18n';
 
 interface Appointment {
   id: string;
@@ -68,16 +69,16 @@ function StatusSelect({ value, onChange }: { value: Status; onChange: (s: Status
   return (
     <label className={`relative inline-flex items-center gap-2 rounded-full py-1.5 pl-3 pr-8 text-sm font-medium ring-1 ring-inset cursor-pointer ${s.pill}`}>
       <span className={`h-2 w-2 rounded-full ${s.dot}`} />
-      {s.label}
+      {t(s.label)}
       <ChevronDown size={14} className="pointer-events-none absolute right-2.5 opacity-60" />
       <select
-        aria-label="Change status"
+        aria-label={t('Change status')}
         value={value}
         onChange={(e) => onChange(e.target.value as Status)}
         className="absolute inset-0 cursor-pointer opacity-0"
       >
         {(Object.keys(STATUS) as Status[]).map((k) => (
-          <option key={k} value={k}>{STATUS[k].label}</option>
+          <option key={k} value={k}>{t(STATUS[k].label)}</option>
         ))}
       </select>
     </label>
@@ -92,7 +93,13 @@ function SessionLink({ appointment, onSave }: { appointment: Appointment; onSave
 
   const save = async () => {
     setSaving(true);
-    await onSave(appointment.id, value.trim());
+    try {
+      await onSave(appointment.id, value.trim());
+    } catch {
+      // The page shows the reason. Keep the link on screen so it can be corrected
+      setSaving(false);
+      return;
+    }
     setSaving(false);
     setEditing(false);
     setSaved(true);
@@ -108,14 +115,14 @@ function SessionLink({ appointment, onSave }: { appointment: Appointment; onSave
           rel="noreferrer"
           className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 dark:bg-white dark:text-ink"
         >
-          <Video size={15} /> Join meeting
+          <Video size={15} />{' '}{t('Join meeting')}
         </a>
         <button onClick={() => setEditing(true)} className="rounded-full px-3 py-2 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-white/5 dark:hover:text-white">
-          Edit link
+          {t('Edit link')}
         </button>
         {saved && (
           <span className="inline-flex items-center gap-1 text-sm font-medium text-emerald-600 dark:text-emerald-300">
-            <Check size={15} /> Saved
+            <Check size={15} />{' '}{t('Saved')}
           </span>
         )}
       </div>
@@ -130,7 +137,7 @@ function SessionLink({ appointment, onSave }: { appointment: Appointment; onSave
           type="url"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="Paste the Zoom or Google Meet link"
+          placeholder={t('Paste the Zoom or Google Meet link')}
           className="w-full rounded-full border border-gray-200 bg-white py-2.5 pl-10 pr-4 text-sm text-gray-900 outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/15 dark:border-white/10 dark:bg-white/5 dark:text-white"
         />
       </div>
@@ -140,7 +147,7 @@ function SessionLink({ appointment, onSave }: { appointment: Appointment; onSave
           disabled={saving || !value.trim()}
           className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:opacity-50"
         >
-          {saving ? 'Saving...' : 'Save link'}
+          {saving ? t('Saving...') : t('Save link')}
         </button>
         {appointment.session_link && (
           <button
@@ -150,7 +157,7 @@ function SessionLink({ appointment, onSave }: { appointment: Appointment; onSave
             }}
             className="rounded-full px-4 py-2.5 text-sm font-medium text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5"
           >
-            Cancel
+            {t('Cancel')}
           </button>
         )}
       </div>
@@ -175,7 +182,7 @@ function AppointmentRow({ appointment, past, onStatus, onLink }: {
       <div className="flex gap-4 sm:gap-5">
         {/* Date block */}
         <div className={`flex w-14 flex-shrink-0 flex-col items-center justify-center rounded-2xl py-2.5 ${past ? 'bg-gray-100 text-gray-500 dark:bg-white/5 dark:text-gray-400' : 'bg-primary/10 text-primary'}`}>
-          <span className="font-mono text-[10px] uppercase tracking-wider">{when ? when.toLocaleDateString('en-GB', { month: 'short' }) : '--'}</span>
+          <span className="font-mono text-[10px] uppercase tracking-wider">{when ? when.toLocaleDateString(dateLocale(), { month: 'short' }) : '--'}</span>
           <span className="font-display text-2xl font-bold leading-none tabular">{when ? when.getDate() : '--'}</span>
         </div>
 
@@ -196,7 +203,7 @@ function AppointmentRow({ appointment, past, onStatus, onLink }: {
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600 dark:text-gray-300">
             <span className="inline-flex items-center gap-1.5">
               <CalendarIcon size={15} className="text-gray-400" />
-              {when ? when.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : appointment.scheduled_date}
+              {when ? when.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }) : appointment.scheduled_date}
             </span>
             <span translate="no" className="notranslate inline-flex items-center gap-1.5 font-mono">
               <Clock size={15} className="text-gray-400" />
@@ -204,13 +211,13 @@ function AppointmentRow({ appointment, past, onStatus, onLink }: {
             </span>
             <span className="inline-flex items-center gap-1.5">
               {virtual ? <Video size={15} className="text-gray-400" /> : <MapPin size={15} className="text-gray-400" />}
-              {virtual ? 'Virtual Session' : 'In-Person Visit'}
+              {virtual ? t('Virtual Session') : t('In-Person Visit')}
             </span>
           </div>
 
           {appointment.notes && !past && (
             <p className="mt-4 rounded-2xl bg-gray-50 px-4 py-3 text-sm text-gray-600 dark:bg-white/[0.03] dark:text-gray-400">
-              &ldquo;{appointment.notes}&rdquo;
+              “{appointment.notes}”
             </p>
           )}
 
@@ -222,12 +229,12 @@ function AppointmentRow({ appointment, past, onStatus, onLink }: {
 
           {needsWrapUp && (
             <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-              <span className="text-gray-500 dark:text-gray-400">This time has passed.</span>
+              <span className="text-gray-500 dark:text-gray-400">{t('This time has passed.')}</span>
               <button
                 onClick={() => onStatus(appointment.id, 'completed')}
                 className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-3.5 py-1.5 font-medium text-gray-700 transition hover:border-gray-900 hover:text-gray-900 dark:border-white/10 dark:text-gray-300 dark:hover:border-white dark:hover:text-white"
               >
-                <Check size={14} /> Mark as completed
+                <Check size={14} />{' '}{t('Mark as completed')}
               </button>
             </div>
           )}
@@ -241,6 +248,7 @@ export default function DoctorSchedulePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [schedule, setSchedule] = useState<Appointment[]>([]);
+  const [error, setError] = useState('');
   const [denied, setDenied] = useState<string | null>(null);
 
   useEffect(() => {
@@ -254,7 +262,7 @@ export default function DoctorSchedulePage() {
       .catch((err) => {
         const reason = accessDeniedReason(err);
         setDenied(reason);
-        if (!reason) console.error('Failed to fetch schedule', err);
+        if (!reason) setError(t('We could not load your schedule. Please check your connection and reload the page.'));
       })
       .finally(() => setLoading(false));
   }, [router]);
@@ -262,18 +270,21 @@ export default function DoctorSchedulePage() {
   const handleStatus = async (id: string, status: string) => {
     try {
       await apiClient.patch(`/doctor/consultation/${id}/update/`, { status });
+      setError('');
       setSchedule((s) => s.map((a) => (a.id === id ? { ...a, status } : a)));
     } catch (err) {
-      console.error('Failed to update status', err);
+      setError(errorMessage(err, t('We could not change the status. Please try again.')));
     }
   };
 
   const handleLink = async (id: string, session_link: string) => {
     try {
       await apiClient.patch(`/doctor/consultation/${id}/update/`, { session_link });
+      setError('');
       setSchedule((s) => s.map((a) => (a.id === id ? { ...a, session_link } : a)));
     } catch (err) {
-      console.error('Failed to update session link', err);
+      setError(errorMessage(err, t('We could not save the link. Please try again.')));
+      throw err;
     }
   };
 
@@ -287,9 +298,9 @@ export default function DoctorSchedulePage() {
   const today = withWhen.filter((x) => x.when && sameDay(x.when, now) && toStatus(x.a.status) !== 'cancelled');
 
   const stats = [
-    { label: 'Today', value: today.length },
-    { label: 'Upcoming', value: upcoming.length },
-    { label: 'Past', value: past.length },
+    { label: t('Today'), value: today.length },
+    { label: t('Upcoming'), value: upcoming.length },
+    { label: t('Past'), value: past.length },
   ];
 
   const group = (title: string, items: typeof withWhen, isPastGroup: boolean) =>
@@ -317,9 +328,9 @@ export default function DoctorSchedulePage() {
   return (
     <div className="pb-16">
       <header className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 lg:pt-12">
-        <p className="font-mono text-xs uppercase tracking-[0.14em] text-gray-500">Doctor portal</p>
-        <h1 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tightest text-gray-900 dark:text-white">Schedule</h1>
-        <p className="mt-2 text-gray-500 dark:text-gray-400">Manage your upcoming appointments and consultations.</p>
+        <p className="font-mono text-xs uppercase tracking-[0.14em] text-gray-500">{t('Doctor portal')}</p>
+        <h1 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tightest text-gray-900 dark:text-white">{t('Schedule')}</h1>
+        <p className="mt-2 text-gray-500 dark:text-gray-400">{t('Manage your upcoming appointments and consultations.')}</p>
       </header>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -332,27 +343,31 @@ export default function DoctorSchedulePage() {
           ))}
         </div>
 
+        {error && (
+          <p role="alert" className="mt-6 rounded-2xl bg-red-50 p-4 text-red-800 dark:bg-red-400/10 dark:text-red-200">{error}</p>
+        )}
+
         {denied ? (
           <DoctorAccessNotice reason={denied} />
-        ) : schedule.length === 0 ? (
+        ) : schedule.length === 0 ? (!error &&
           <div className="mt-8 rounded-3xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center dark:border-white/10 dark:bg-gray-900">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
               <CalendarIcon size={24} />
             </span>
-            <h2 className="mt-5 font-display text-2xl font-bold text-gray-900 dark:text-white">No Appointments Yet</h2>
+            <h2 className="mt-5 font-display text-2xl font-bold text-gray-900 dark:text-white">{t('No Appointments Yet')}</h2>
             <p className="mx-auto mt-2 max-w-md text-gray-500 dark:text-gray-400">
-              No appointments scheduled yet. Appointments will appear here once patients book consultations with you.
+              {t('No appointments scheduled yet. Appointments will appear here once patients book consultations with you.')}
             </p>
           </div>
         ) : (
           <>
-            {group('Upcoming', upcoming, false)}
+            {group(t('Upcoming'), upcoming, false)}
             {upcoming.length === 0 && (
               <p className="mt-8 rounded-3xl border border-dashed border-gray-300 px-5 py-4 text-gray-500 dark:border-white/10 dark:text-gray-400">
-                Nothing booked ahead. New bookings from patients will show up here.
+                {t('Nothing booked ahead. New bookings from patients will show up here.')}
               </p>
             )}
-            {group('Past', past, true)}
+            {group(t('Past'), past, true)}
           </>
         )}
       </div>

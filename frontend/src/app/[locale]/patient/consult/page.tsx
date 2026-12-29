@@ -4,7 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Video, MapPin, Clock, CheckCircle, AlertCircle, ArrowRight, Check } from 'lucide-react';
 import { isAuthenticated } from '@/lib/auth';
-import apiClient from '@/lib/api';
+import apiClient, { errorMessage } from '@/lib/api';
+import { dateLocale, t } from '@/lib/i18n';
 
 const isVirtual = (t: string) => String(t).toLowerCase() === 'virtual';
 
@@ -16,12 +17,15 @@ const statusStyle = (status: string) => {
   return 'bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300';
 };
 
+/** The server sends lower case. The words themselves are in the translation files. */
+const statusLabel = (status: string) => t(status.charAt(0).toUpperCase() + status.slice(1).toLowerCase());
+
 const dateParts = (iso: string) => {
   const d = new Date(iso);
   return {
-    day: d.toLocaleDateString('en-GB', { day: '2-digit' }),
-    month: d.toLocaleDateString('en-GB', { month: 'short' }),
-    full: d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
+    day: d.toLocaleDateString(dateLocale(), { day: '2-digit' }),
+    month: d.toLocaleDateString(dateLocale(), { month: 'short' }),
+    full: d.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }),
   };
 };
 
@@ -73,6 +77,7 @@ export default function ConsultPage() {
       }
     } catch (err) {
       console.error('Failed to fetch doctors', err);
+      setErrorMsg(t('We could not load the doctors. Please check your connection and reload the page.'));
     } finally {
       setLoadingDoctors(false);
     }
@@ -84,6 +89,7 @@ export default function ConsultPage() {
       setConsultations(response.data);
     } catch (err) {
       console.error('Failed to fetch consultations', err);
+      setErrorMsg(t('We could not load your appointments. Please check your connection and reload the page.'));
     } finally {
       setLoadingConsultations(false);
     }
@@ -96,19 +102,19 @@ export default function ConsultPage() {
     setErrorMsg('');
 
     if (!formData.doctor_id) {
-      setErrorMsg('Please select a doctor.');
+      setErrorMsg(t('Please select a doctor.'));
       setSubmitLoading(false);
       return;
     }
     if (!formData.scheduled_time) {
-      setErrorMsg('Please pick a time.');
+      setErrorMsg(t('Please pick a time.'));
       setSubmitLoading(false);
       return;
     }
 
     try {
       await apiClient.post('/consultations/book/', formData);
-      setSuccessMsg('Consultation request sent! Your doctor will confirm your appointment.');
+      setSuccessMsg(t('Consultation request sent! Your doctor will confirm your appointment.'));
       setFormData({
         consultation_type: 'virtual',
         doctor_id: doctors.length > 0 ? doctors[0].id : '',
@@ -117,8 +123,8 @@ export default function ConsultPage() {
         notes: '',
       });
       fetchConsultations();
-    } catch (err: any) {
-      setErrorMsg(err.response?.data?.error || 'Failed to book consultation. Please try again.');
+    } catch (err) {
+      setErrorMsg(errorMessage(err, t('We could not book this consultation. Please try again.')));
     } finally {
       setSubmitLoading(false);
     }
@@ -140,15 +146,15 @@ export default function ConsultPage() {
   return (
     <div className="pb-16">
       <header className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 lg:pt-12">
-        <p className="font-mono text-xs uppercase tracking-[0.14em] text-gray-500">Consultancy</p>
-        <h1 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tightest text-gray-900 dark:text-white">Consultations</h1>
-        <p className="mt-2 text-gray-500 dark:text-gray-400">Book and manage your appointments with verified nephrologists.</p>
+        <p className="font-mono text-xs uppercase tracking-[0.14em] text-gray-500">{t('Consultancy')}</p>
+        <h1 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tightest text-gray-900 dark:text-white">{t('Consultations')}</h1>
+        <p className="mt-2 text-gray-500 dark:text-gray-400">{t('Book and manage your appointments with verified nephrologists.')}</p>
       </header>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 grid grid-cols-1 xl:grid-cols-[1.15fr_1fr] gap-6 items-start">
         {/* Booking */}
         <section className="rounded-3xl border border-gray-200 bg-white dark:border-white/10 dark:bg-gray-900 p-6 sm:p-8">
-          <h2 className="font-display text-2xl font-bold text-gray-900 dark:text-white">Book a Consultation</h2>
+          <h2 className="font-display text-2xl font-bold text-gray-900 dark:text-white">{t('Book a Consultation')}</h2>
 
           {successMsg && (
             <div className="mt-5 flex gap-3 rounded-2xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-200">
@@ -166,11 +172,11 @@ export default function ConsultPage() {
           <form onSubmit={handleSubmit} className="mt-6 space-y-7">
             {/* Type */}
             <fieldset>
-              <legend className={label}>Consultation Type</legend>
+              <legend className={label}>{t('Consultation Type')}</legend>
               <div className="grid grid-cols-2 gap-3">
                 {[
-                  { v: 'virtual', icon: Video, t: 'Virtual Session', s: 'Video call from home' },
-                  { v: 'in_person', icon: MapPin, t: 'In-Person Visit', s: 'At the clinic in Kigali' },
+                  { v: 'virtual', icon: Video, t: t('Virtual Session'), s: t('Video call from home') },
+                  { v: 'in_person', icon: MapPin, t: t('In-Person Visit'), s: t('At the clinic in Kigali') },
                 ].map((o) => {
                   const on = formData.consultation_type === o.v;
                   return (
@@ -199,12 +205,12 @@ export default function ConsultPage() {
 
             {/* Doctor */}
             <fieldset>
-              <legend className={label}>Select Nephrologist *</legend>
+              <legend className={label}>{t('Select Nephrologist *')}</legend>
               {loadingDoctors ? (
                 <div className="h-16 animate-pulse rounded-2xl bg-gray-100 dark:bg-white/5" />
               ) : doctors.length === 0 ? (
                 <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">
-                  No verified nephrologists available yet. Check back soon.
+                  {t('No verified nephrologists available yet. Check back soon.')}
                 </div>
               ) : (
                 <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -239,7 +245,7 @@ export default function ConsultPage() {
 
             {/* Date */}
             <div>
-              <label htmlFor="date" className={label}>Preferred Date *</label>
+              <label htmlFor="date" className={label}>{t('Preferred Date *')}</label>
               <input
                 type="date"
                 id="date"
@@ -253,7 +259,7 @@ export default function ConsultPage() {
 
             {/* Time */}
             <fieldset>
-              <legend className={label}>Preferred Time *</legend>
+              <legend className={label}>{t('Preferred Time *')}</legend>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {timeSlots.map((slot) => {
                   const on = formData.scheduled_time === slot;
@@ -278,13 +284,13 @@ export default function ConsultPage() {
 
             {/* Notes */}
             <div>
-              <label htmlFor="notes" className={label}>Notes (Optional)</label>
+              <label htmlFor="notes" className={label}>{t('Notes (Optional)')}</label>
               <textarea
                 id="notes"
                 rows={3}
                 value={formData.notes}
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                placeholder="Describe your symptoms or reason for consultation..."
+                placeholder={t('Describe your symptoms or reason for consultation...')}
                 className={field}
               />
             </div>
@@ -294,7 +300,7 @@ export default function ConsultPage() {
               disabled={submitLoading || doctors.length === 0}
               className="group flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-primary-dark disabled:cursor-not-allowed disabled:bg-gray-300 disabled:hover:translate-y-0 dark:disabled:bg-white/10"
             >
-              {submitLoading ? 'Booking...' : 'Book Consultation'}
+              {submitLoading ? t('Booking...') : t('Book Consultation')}
               {!submitLoading && <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />}
             </button>
           </form>
@@ -302,7 +308,7 @@ export default function ConsultPage() {
 
         {/* My consultations */}
         <section className="space-y-4">
-          <h2 className="font-display text-2xl font-bold text-gray-900 dark:text-white">My Consultations</h2>
+          <h2 className="font-display text-2xl font-bold text-gray-900 dark:text-white">{t('My Consultations')}</h2>
 
           {loadingConsultations ? (
             <div className="space-y-3">
@@ -312,8 +318,8 @@ export default function ConsultPage() {
             </div>
           ) : consultations.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-gray-300 p-8 text-center dark:border-white/10">
-              <p className="font-medium text-gray-700 dark:text-gray-300">No consultations booked yet.</p>
-              <p className="mt-1 text-sm text-gray-500">Your appointments will appear here once you book one.</p>
+              <p className="font-medium text-gray-700 dark:text-gray-300">{t('No consultations booked yet.')}</p>
+              <p className="mt-1 text-sm text-gray-500">{t('Your appointments will appear here once you book one.')}</p>
             </div>
           ) : (
             <>
@@ -322,8 +328,8 @@ export default function ConsultPage() {
                   <div className="absolute inset-0 opacity-[0.06] [background-image:linear-gradient(rgba(255,255,255,.7)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.7)_1px,transparent_1px)] [background-size:36px_36px] [mask-image:radial-gradient(ellipse_at_top_right,black,transparent_70%)]" />
                   <div className="relative">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/50">Next appointment</p>
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusStyle(String(next.status || 'pending'))}`}>{next.status || 'pending'}</span>
+                      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/50">{t('Next appointment')}</p>
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusStyle(String(next.status || 'pending'))}`}>{statusLabel(next.status || 'pending')}</span>
                     </div>
                     <p className="mt-4 font-display text-3xl font-bold tracking-tight">{dateParts(next.scheduled_date).full}</p>
                     <p translate="no" className="notranslate mt-1 font-mono text-lg text-primary-light">{next.scheduled_time}</p>
@@ -333,16 +339,16 @@ export default function ConsultPage() {
                         <p translate="no" className="notranslate truncate font-semibold">Dr. {next.doctor_name}</p>
                         <p className="flex items-center gap-1.5 text-sm text-white/60">
                           {isVirtual(next.consultation_type) ? <Video size={14} /> : <MapPin size={14} />}
-                          {isVirtual(next.consultation_type) ? 'Virtual Session' : 'In-Person Visit'}
+                          {isVirtual(next.consultation_type) ? t('Virtual Session') : t('In-Person Visit')}
                         </p>
                       </div>
                       {String(next.status).toLowerCase() === 'confirmed' && next.session_link && (
                         <a href={next.session_link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-ink transition-transform hover:-translate-y-0.5">
-                          <Video size={15} /> Join Meeting
+                          <Video size={15} />{' '}{t('Join Meeting')}
                         </a>
                       )}
                     </div>
-                    {next.notes && <p className="mt-4 text-sm text-white/60">&ldquo;{next.notes}&rdquo;</p>}
+                    {next.notes && <p className="mt-4 text-sm text-white/60">“{next.notes}”</p>}
                   </div>
                 </div>
               )}
@@ -362,13 +368,13 @@ export default function ConsultPage() {
                           <p translate="no" className="notranslate truncate font-semibold text-gray-900 dark:text-white">Dr. {c.doctor_name}</p>
                           <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
                             {isVirtual(c.consultation_type) ? <Video size={13} /> : <MapPin size={13} />}
-                            {isVirtual(c.consultation_type) ? 'Virtual' : 'In-Person'}
+                            {isVirtual(c.consultation_type) ? t('Virtual') : t('In-Person')}
                             <span className="text-gray-300 dark:text-gray-600">·</span>
                             <Clock size={13} />
                             <span translate="no" className="notranslate font-mono">{c.scheduled_time}</span>
                           </p>
                         </div>
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusStyle(status)}`}>{status}</span>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusStyle(status)}`}>{statusLabel(status)}</span>
                       </li>
                     );
                   })}

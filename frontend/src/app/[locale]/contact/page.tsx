@@ -7,6 +7,9 @@ import Card from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 
+/** The same address as in the privacy policy. */
+const CONTACT_EMAIL = 'i.pedro@alustudent.com';
+
 export default function ContactPage() {
   const [formData, setFormData] = useState({
     name: '',
@@ -15,7 +18,6 @@ export default function ContactPage() {
     subject: '',
     message: '',
   });
-  const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   
   // FAQ toggle state
@@ -25,18 +27,13 @@ export default function ContactPage() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Opens the visitor's own email app with the message filled in, so nothing is lost or stored here
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-
-    // Simulate API call
-    setTimeout(() => {
-      setSuccess(true);
-      setLoading(false);
-      setFormData({ name: '', email: '', phone: '', subject: '', message: '' });
-      
-      setTimeout(() => setSuccess(false), 5000);
-    }, 1500);
+    const { name, email, phone, subject, message } = formData;
+    const body = `${message}\n\n${[name, email, phone].filter(Boolean).join('\n')}`;
+    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    setSuccess(true);
   };
 
   const toggleFAQ = (index: number) => {
@@ -47,19 +44,19 @@ export default function ContactPage() {
   const faqItems = [
     {
       question: 'How do I register as a patient?',
-      answer: 'Click the "Register" button, fill in your details, and you\'ll receive your QR code immediately. It\'s completely free for patients.'
+      answer: 'Click the "Register" button and fill in your details. Then log your readings and create a QR code when you want to share them. It is free for patients.'
     },
     {
       question: 'Is my data secure?',
-      answer: 'Yes, all data is end-to-end encrypted. You control who sees your records, and we comply with Rwanda\'s data protection regulations.'
+      answer: 'Your readings are sent over an encrypted connection. Only verified doctors you choose can open them, and you can see when they do. Our privacy policy explains the details.'
     },
     {
-      question: 'How do healthcare providers join?',
-      answer: 'Healthcare facilities can register online. After verification, you\'ll get access to the provider portal and can start receiving patients.'
+      question: 'How do doctors join?',
+      answer: 'Nephrologists register with their RMDC number. Once we have checked it, they can take bookings and open records that patients share with them.'
     },
     {
-      question: 'What payment methods are accepted?',
-      answer: 'We support MTN Mobile Money and Airtel Money for seamless payment of consultation fees.'
+      question: 'Can I pay through the website?',
+      answer: 'Not yet. Mobile money is coming soon. For now, please pay your clinic or doctor directly.'
     }
   ];
 
@@ -177,7 +174,7 @@ export default function ContactPage() {
                   We'd Love to Hear from You
                 </h2>
                 <p className="text-gray-600 dark:text-gray-400">
-                  Fill out the form below and our team will get back to you within 24 hours.
+                  Fill out the form and we will open your email app with the message ready to send.
                 </p>
               </div>
 
@@ -185,7 +182,7 @@ export default function ContactPage() {
                 <div className="mb-6 p-4 bg-success/10 border border-success/30 rounded-lg">
                   <p className="text-success font-medium flex items-center gap-2">
                     <MessageCircle size={20} />
-                    Message sent successfully! We'll respond soon.
+                    Your email app should now be open with your message. Press send there to finish.
                   </p>
                 </div>
               )}
@@ -245,15 +242,10 @@ export default function ContactPage() {
                   type="submit" 
                   variant="primary" 
                   size="lg" 
-                  disabled={loading}
                   className="group"
                 >
-                  {loading ? 'Sending...' : (
-                    <>
-                      Send Message
+                  Send Message
                       <Send className="ml-2 group-hover:translate-x-1 transition-transform" size={20} />
-                    </>
-                  )}
                 </Button>
               </form>
             </div>

@@ -1,13 +1,15 @@
 /**
- * Site-wide language switching through the Google Translate widget.
+ * The chosen language, kept in the `googtrans` cookie.
  *
- * Google Translate reads the `googtrans` cookie on page load and translates
- * the whole page, then keeps translating new content as React renders it.
- * Setting the cookie and reloading is the reliable way to switch: it works on
- * every page (public site and dashboards) and survives navigation.
+ * Pages without personal data are translated by the Google Translate widget,
+ * which reads that cookie. All other pages use our own words (see i18n.ts) and
+ * never load Google. Changing the language reloads the page.
  */
 export type Lang = 'en' | 'rw' | 'fr';
 export const LANGS: Lang[] = ['en', 'rw', 'fr'];
+
+/** Home, About, Contact and Privacy Policy. next.config.ts allows Google on the same pages only. */
+export const isPublicPage = (path: string) => /^(\/(en|rw|fr))?(\/(about|contact|privacy-policy))?\/?$/.test(path);
 
 const COOKIE = 'googtrans';
 

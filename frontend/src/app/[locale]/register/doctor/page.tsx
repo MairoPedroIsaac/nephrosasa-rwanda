@@ -3,12 +3,11 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import apiClient from '@/lib/api';
-import { ArrowRight, QrCode, Shield, Check, Stethoscope, FileText, CreditCard } from 'lucide-react';
+import { register } from '@/lib/auth';
+import { ArrowRight, QrCode, Shield, Check, Stethoscope, FileText, CalendarDays } from 'lucide-react';
+import { t } from '@/lib/i18n';
 
 export default function RegisterDoctorPage() {
-  const router = useRouter();
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     // Step 1
@@ -18,11 +17,8 @@ export default function RegisterDoctorPage() {
     
     // Step 2
     phoneNumber: '',
-    dateOfBirth: '',
-    nationalId: '',
     licenseNumber: '',
     specialization: 'Nephrology',
-    province: '',
     
     // Step 3
     password: '',
@@ -36,49 +32,35 @@ export default function RegisterDoctorPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
+    setError('');
+    if (step < 3) {
+      setStep(step + 1);
       return;
     }
-    setLoading(true);
-    setError('');
-    
-    try {
-      // The server can take a minute to wake up, so allow longer than usual
-      const { data } = await apiClient.post('/auth/register/doctor/', {
-        email: formData.email,
-        password: formData.password,
-        first_name: formData.firstName,
-        last_name: formData.lastName,
-        full_name: `${formData.firstName} ${formData.lastName}`,
-        rmdc_number: formData.licenseNumber,
-        specialty: formData.specialization,
-        phone_number: formData.phoneNumber,
-      }, { timeout: 90000 });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (formData.password !== formData.confirmPassword) {
+      setError(t('Passwords do not match'));
+      return;
+    }
 
-      setSuccessMsg('Account created. Patient records and bookings open once your RMDC number is verified.');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      if (data.access && data.refresh) {
-        localStorage.setItem('access_token', data.access);
-        localStorage.setItem('refresh_token', data.refresh);
-        localStorage.setItem('user', JSON.stringify(data.user || {}));
-      }
-      setTimeout(() => {
-        setLoading(false);
-        router.push('/en/doctor/dashboard');
-      }, 3000);
-    } catch (err: any) {
-      // The server answers with { field: ["message"] } or { error: "message" }
-      const problems = err.response?.status < 500 ? err.response?.data : null;
-      const first = problems && typeof problems === 'object' ? Object.values(problems).flat()[0] : null;
-      setError(typeof first === 'string' ? first : 'We could not create your account. Please check your details and try again.');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    setLoading(true);
+    const result = await register('doctor', {
+      email: formData.email,
+      password: formData.password,
+      first_name: formData.firstName,
+      last_name: formData.lastName,
+      rmdc_number: formData.licenseNumber,
+      specialty: formData.specialization,
+      phone_number: formData.phoneNumber,
+      accept_terms: formData.acceptTerms,
+    });
+    if (result.success) {
+      setSuccessMsg(t('Account created. Patient records and bookings open once your RMDC number is verified.'));
+      setTimeout(() => window.location.assign('/en/doctor/dashboard'), 3000);
+    } else {
+      setError(result.error);
       setLoading(false);
     }
-  };
-
-  const handleNext = () => {
-    if (step < 3) setStep(step + 1);
   };
 
   const handleBack = () => {
@@ -93,7 +75,7 @@ export default function RegisterDoctorPage() {
         <div className="absolute inset-0 z-0">
           <Image
             src="/images/registeration/registeration-image.jpg"
-            alt="Healthcare professional in Rwanda - NephroSasa Rwanda"
+            alt={t('Healthcare professional in Rwanda - NephroSasa Rwanda')}
             fill
             priority
             className="object-cover object-[center_25%]"
@@ -109,11 +91,11 @@ export default function RegisterDoctorPage() {
           <div className="hidden lg:flex flex-1 flex-col justify-center max-w-xl mx-auto w-full">
             <div className="mb-8 lg:mb-12">
               <h2 className="text-3xl lg:text-4xl font-bold mb-6 leading-tight">
-                Join Rwanda's
-                <span className="block text-white mt-2">Healthcare Network</span>
+                {t("Join Rwanda's")}
+                <span className="block text-white mt-2">{t('Healthcare Network')}</span>
               </h2>
               <p className="text-lg text-white/90 mb-6">
-                Better Care, Less Admin
+                {t('Better Care, Less Admin')}
               </p>
             </div>
 
@@ -125,9 +107,9 @@ export default function RegisterDoctorPage() {
                     <Stethoscope size={20} className="text-white" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-white mb-1">Complete Patient History</h3>
+                    <h3 className="font-bold text-white mb-1">{t('Patient Readings')}</h3>
                     <p className="text-white/80 text-sm">
-                      See full medical records instantly
+                      {t('See the readings your patients share with you')}
                     </p>
                   </div>
                 </div>
@@ -139,9 +121,9 @@ export default function RegisterDoctorPage() {
                     <QrCode size={20} className="text-white" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-white mb-1">QR Code Access</h3>
+                    <h3 className="font-bold text-white mb-1">{t('QR Code Access')}</h3>
                     <p className="text-white/80 text-sm">
-                      Instant patient identification
+                      {t('Open a record when the patient shows you their code')}
                     </p>
                   </div>
                 </div>
@@ -153,9 +135,9 @@ export default function RegisterDoctorPage() {
                     <FileText size={20} className="text-white" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-white mb-1">Reduced Paperwork</h3>
+                    <h3 className="font-bold text-white mb-1">{t('Reduced Paperwork')}</h3>
                     <p className="text-white/80 text-sm">
-                      Digital records and documentation
+                      {t('Readings and bookings in one place')}
                     </p>
                   </div>
                 </div>
@@ -164,12 +146,12 @@ export default function RegisterDoctorPage() {
               <div className="bg-white/15 backdrop-blur-sm p-4 rounded-xl border border-white/25">
                 <div className="flex items-start gap-3">
                   <div className="p-2 bg-white/25 rounded-lg">
-                    <CreditCard size={20} className="text-white" />
+                    <CalendarDays size={20} className="text-white" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-white mb-1">Mobile Money Payments</h3>
+                    <h3 className="font-bold text-white mb-1">{t('Online Bookings')}</h3>
                     <p className="text-white/80 text-sm">
-                      Instant payment processing
+                      {t('Patients request a time, and you confirm it')}
                     </p>
                   </div>
                 </div>
@@ -181,21 +163,21 @@ export default function RegisterDoctorPage() {
               <div className="flex flex-wrap items-center gap-4">
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                  <span className="text-sm text-white/90">Ministry Approved</span>
+                  <span className="text-sm text-white/90">{t('RMDC number checked')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                  <span className="text-sm text-white/90">256-bit Encrypted</span>
+                  <span className="text-sm text-white/90">{t('Encrypted connection')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                  <span className="text-sm text-white/90">Data Protected</span>
+                  <span className="text-sm text-white/90">{t('Patients choose who has access')}</span>
                 </div>
               </div>
               <div className="mt-4 bg-white/20 backdrop-blur-sm px-4 py-2 rounded-full border border-white/30 inline-block">
                 <div className="flex items-center gap-2">
                   <Check size={14} className="text-white" />
-                  <span className="text-sm font-medium">Trusted by 200+ Healthcare Providers</span>
+                  <span className="text-sm font-medium">{t('For nephrologists in Rwanda')}</span>
                 </div>
               </div>
             </div>
@@ -206,24 +188,24 @@ export default function RegisterDoctorPage() {
             <div className="bg-white/20 backdrop-blur-sm px-4 py-2 rounded-full border border-white/30 mb-6">
               <div className="flex items-center gap-2">
                 <Stethoscope size={14} className="text-white" />
-                <span className="text-sm font-medium">Doctor Registration</span>
+                <span className="text-sm font-medium">{t('Doctor Registration')}</span>
               </div>
             </div>
 
             <div className="text-center px-4">
-              <h3 className="text-lg font-bold text-white mb-4">Join Rwanda's Healthcare Network</h3>
+              <h3 className="text-lg font-bold text-white mb-4">{t("Join Rwanda's Healthcare Network")}</h3>
               <div className="flex items-center justify-center gap-4">
                 <div className="flex items-center gap-1">
                   <div className="w-1.5 h-1.5 bg-green-400 rounded-full"></div>
-                  <span className="text-xs text-white/90">Better Care</span>
+                  <span className="text-xs text-white/90">{t('Better Care')}</span>
                 </div>
                 <div className="flex items-center gap-1">
                   <div className="w-1.5 h-1.5 bg-green-400 rounded-full"></div>
-                  <span className="text-xs text-white/90">Less Admin</span>
+                  <span className="text-xs text-white/90">{t('Less Admin')}</span>
                 </div>
                 <div className="flex items-center gap-1">
                   <div className="w-1.5 h-1.5 bg-green-400 rounded-full"></div>
-                  <span className="text-xs text-white/90">Secure</span>
+                  <span className="text-xs text-white/90">{t('Secure')}</span>
                 </div>
               </div>
             </div>
@@ -235,7 +217,7 @@ export default function RegisterDoctorPage() {
               <div className="bg-white/20 backdrop-blur-sm px-4 py-2 rounded-full border border-white/30 mb-4">
                 <div className="flex items-center gap-2">
                   <Check size={14} className="text-white" />
-                  <span className="text-sm font-medium">Trusted by 200+ Doctors</span>
+                  <span className="text-sm font-medium">{t('For nephrologists in Rwanda')}</span>
                 </div>
               </div>
             </div>
@@ -258,10 +240,10 @@ export default function RegisterDoctorPage() {
               
               {/* Text Content */}
               <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">
-                Doctor Registration
+                {t('Doctor Registration')}
               </h2>
               <p className="text-gray-600 dark:text-gray-400 text-lg">
-                Create your NephroSasa Doctor account
+                {t('Create your NephroSasa Doctor account')}
               </p>
             </div>
           </div>
@@ -269,21 +251,21 @@ export default function RegisterDoctorPage() {
           {/* Desktop Header */}
           <div className="hidden lg:block mb-12">
             <h2 className="text-3xl lg:text-4xl font-bold text-gray-900 dark:text-white mb-4">
-              Doctor Registration
+              {t('Doctor Registration')}
             </h2>
             <p className="text-gray-600 dark:text-gray-400 text-lg">
-              Create your NephroSasa Doctor account
+              {t('Create your NephroSasa Doctor account')}
             </p>
           </div>
 
           {/* Progress Bar */}
           <div className="mb-8">
             <div className="flex justify-between items-center mb-2">
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Step {step} of 3</span>
+              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('Step')}{' '}{step}{' '}{t('of 3')}</span>
               <span className="text-sm text-gray-500 dark:text-gray-400">
-                {step === 1 && 'Personal Info'}
-                {step === 2 && 'Professional Details'}
-                {step === 3 && 'Security & Terms'}
+                {step === 1 && t('Personal Info')}
+                {step === 2 && t('Professional Details')}
+                {step === 3 && t('Security & Terms')}
               </span>
             </div>
             <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
@@ -297,14 +279,14 @@ export default function RegisterDoctorPage() {
           {/* Form Header */}
           <div className="mb-8">
             <h3 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white mb-2">
-              {step === 1 && 'Create Doctor Account'}
-              {step === 2 && 'Professional Information'}
-              {step === 3 && 'Security & Terms'}
+              {step === 1 && t('Create Doctor Account')}
+              {step === 2 && t('Professional Information')}
+              {step === 3 && t('Security & Terms')}
             </h3>
             <p className="text-gray-600 dark:text-gray-400">
-              {step === 1 && 'Enter your personal information to get started'}
-              {step === 2 && 'Enter your professional credentials and details'}
-              {step === 3 && 'Set up your account security'}
+              {step === 1 && t('Enter your personal information to get started')}
+              {step === 2 && t('Enter your professional credentials and details')}
+              {step === 3 && t('Set up your account security')}
             </p>
           </div>
 
@@ -342,7 +324,7 @@ export default function RegisterDoctorPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      First Name *
+                      {t('First Name *')}
                     </label>
                     <input
                       id="firstName"
@@ -356,7 +338,7 @@ export default function RegisterDoctorPage() {
                   </div>
                   <div>
                     <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Last Name *
+                      {t('Last Name *')}
                     </label>
                     <input
                       id="lastName"
@@ -372,7 +354,7 @@ export default function RegisterDoctorPage() {
 
                 <div>
                   <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Email Address *
+                    {t('Email Address *')}
                   </label>
                   <div className="relative">
                     <div className="absolute left-1 top-1 bottom-1 w-12 flex items-center justify-center bg-gray-50 dark:bg-gray-900 rounded-l-xl pointer-events-none">
@@ -399,7 +381,7 @@ export default function RegisterDoctorPage() {
               <div className="space-y-5">
                 <div>
                   <label htmlFor="phoneNumber" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Phone Number *
+                    {t('Phone Number *')}
                   </label>
                   <div className="relative">
                     <div className="absolute left-1 top-1 bottom-1 w-12 flex items-center justify-center bg-gray-50 dark:bg-gray-900 rounded-l-xl pointer-events-none">
@@ -419,45 +401,9 @@ export default function RegisterDoctorPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="dateOfBirth" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Date of Birth *
-                    </label>
-                    <input
-                      id="dateOfBirth"
-                      type="date"
-                      value={formData.dateOfBirth}
-                      onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
-                      className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary dark:focus:border-primary transition-all duration-200 placeholder:text-gray-400 dark:placeholder:text-gray-500"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="nationalId" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      National ID *
-                    </label>
-                    <input
-                      id="nationalId"
-                      type="text"
-                      value={formData.nationalId}
-                      onChange={(e) => {
-                        const val = e.target.value.replace(/\D/g, '');
-                        if (val.length <= 16) {
-                          setFormData({ ...formData, nationalId: val });
-                        }
-                      }}
-                      maxLength={16}
-                      className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary dark:focus:border-primary transition-all duration-200 placeholder:text-gray-400 dark:placeholder:text-gray-500"
-                      placeholder="11998800112233"
-                      required
-                    />
-                  </div>
-                </div>
-
                 <div>
                   <label htmlFor="licenseNumber" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    RMDC License Number *
+                    {t('RMDC License Number *')}
                   </label>
                   <input
                     id="licenseNumber"
@@ -467,15 +413,15 @@ export default function RegisterDoctorPage() {
                     className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary dark:focus:border-primary transition-all duration-200 placeholder:text-gray-400 dark:placeholder:text-gray-500"
                     placeholder="RMDC/2024/XXXXX"
                     pattern="RMDC/\d{4}/.+"
-                    title="Format must be RMDC/YYYY/XXXXX"
+                    title={t('Format must be RMDC/YYYY/XXXXX')}
                     required
                   />
-                  <p className="text-xs text-gray-500 mt-2">Format: RMDC/YYYY/XXXXX (e.g. RMDC/2024/12345)</p>
+                  <p className="text-xs text-gray-500 mt-2">{t('Format: RMDC/YYYY/XXXXX (e.g. RMDC/2024/12345)')}</p>
                 </div>
 
                 <div>
                   <label htmlFor="specialization" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Specialization *
+                    {t('Specialization *')}
                   </label>
                   <input
                     id="specialization"
@@ -487,29 +433,10 @@ export default function RegisterDoctorPage() {
                     required
                   />
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                    NephroSasa Rwanda is exclusively for verified nephrologists.
+                    {t('NephroSasa Rwanda is exclusively for verified nephrologists.')}
                   </p>
                 </div>
 
-                <div>
-                  <label htmlFor="province" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Practice Province *
-                  </label>
-                  <select
-                    id="province"
-                    value={formData.province}
-                    onChange={(e) => setFormData({ ...formData, province: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary dark:focus:border-primary transition-all duration-200 placeholder:text-gray-400 dark:placeholder:text-gray-500"
-                    required
-                  >
-                    <option value="">Select Province</option>
-                    <option value="kigali">Kigali City</option>
-                    <option value="south">Southern Province</option>
-                    <option value="west">Western Province</option>
-                    <option value="north">Northern Province</option>
-                    <option value="east">Eastern Province</option>
-                  </select>
-                </div>
               </div>
             )}
 
@@ -518,7 +445,7 @@ export default function RegisterDoctorPage() {
               <div className="space-y-5">
                 <div>
                   <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Password *
+                    {t('Password *')}
                   </label>
                   <input
                     id="password"
@@ -526,14 +453,14 @@ export default function RegisterDoctorPage() {
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                     className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary dark:focus:border-primary transition-all duration-200 placeholder:text-gray-400 dark:placeholder:text-gray-500"
-                    placeholder="At least 8 characters"
+                    placeholder={t('At least 8 characters')}
                     required
                   />
                 </div>
 
                 <div>
                   <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Confirm Password *
+                    {t('Confirm Password *')}
                   </label>
                   <input
                     id="confirmPassword"
@@ -541,7 +468,7 @@ export default function RegisterDoctorPage() {
                     value={formData.confirmPassword}
                     onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                     className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary dark:focus:border-primary transition-all duration-200 placeholder:text-gray-400 dark:placeholder:text-gray-500"
-                    placeholder="Re-enter your password"
+                    placeholder={t('Re-enter your password')}
                     required
                   />
                 </div>
@@ -557,9 +484,9 @@ export default function RegisterDoctorPage() {
                       required
                     />
                     <label htmlFor="acceptTerms" className="text-sm text-gray-700 dark:text-gray-300">
-                      I agree to the{' '}
+                      {t('I agree to the')}{' '}
                       <Link href="/en/privacy-policy" target="_blank" className="text-primary font-medium hover:text-primary-dark">
-                        Privacy Policy
+                        {t('Privacy Policy')}
                       </Link>
                     </label>
                   </div>
@@ -575,21 +502,22 @@ export default function RegisterDoctorPage() {
                   onClick={handleBack}
                   className="flex-1 border border-gray-300 text-gray-700 dark:text-gray-300 font-medium py-3 rounded-xl hover:bg-gray-50 transition-colors"
                 >
-                  Back
+                  {t('Back')}
                 </button>
               )}
               
               {step < 3 ? (
                 <button
-                  type="button"
-                  onClick={handleNext}
+                  key="continue"
+                  type="submit"
                   className="flex-1 bg-primary text-white font-medium py-3 rounded-xl hover:bg-primary-dark transition-colors"
                 >
-                  Continue
+                  {t('Continue')}
                   <ArrowRight className="inline-block ml-2" size={18} />
                 </button>
               ) : (
                 <button
+                  key="create"
                   type="submit"
                   disabled={loading || !formData.acceptTerms}
                   className="flex-1 bg-primary text-white font-medium py-3 rounded-xl hover:bg-primary-dark transition-colors disabled:opacity-70"
@@ -597,10 +525,10 @@ export default function RegisterDoctorPage() {
                   {loading ? (
                     <span className="flex items-center justify-center">
                       <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2"></span>
-                      Creating Account...
+                      {t('Creating Account...')}
                     </span>
                   ) : (
-                    'Create Account'
+                    <>{t('Create Account')}</>
                   )}
                 </button>
               )}
@@ -610,9 +538,9 @@ export default function RegisterDoctorPage() {
           {/* Already have account */}
           <div className="mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
             <p className="text-center text-gray-600 dark:text-gray-400">
-              Already have an account?{' '}
+              {t('Already have an account?')}{' '}
               <Link href="/en/login" className="text-primary font-medium hover:text-primary-dark">
-                Sign in here
+                {t('Sign in here')}
               </Link>
             </p>
           </div>
@@ -624,11 +552,11 @@ export default function RegisterDoctorPage() {
                 <Shield size={16} className="text-gray-600 dark:text-gray-400" />
               </div>
               <p className="text-sm text-gray-600 dark:text-gray-400 font-medium">
-                All data is protected with 256-bit encryption
+                {t('Your details are sent over an encrypted connection')}
               </p>
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
-              Compliant with Rwanda's Data Protection Law & Medical Ethics
+              {t('The privacy policy says what we keep and why')}
             </p>
           </div>
         </div>

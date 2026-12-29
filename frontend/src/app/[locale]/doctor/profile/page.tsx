@@ -4,21 +4,20 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { User, Mail, Phone, Hash, Stethoscope, ShieldAlert, CheckCircle, Camera, Edit2, X, Trash2, Shield, Eye, EyeOff } from 'lucide-react';
 import { isAuthenticated, getCurrentUser } from '@/lib/auth';
-import apiClient, { API_URL } from '@/lib/api';
+import apiClient, { errorMessage } from '@/lib/api';
+import { removePhoto, uploadPhoto } from '@/lib/photo';
+import { storeUser } from '@/lib/session';
+import DeleteAccount from '@/components/shared/DeleteAccount';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
-
-const getImageUrl = (url: string | null | undefined) => {
-  if (!url) return '';
-  if (url.startsWith('http') || url.startsWith('blob:') || url.startsWith('data:')) return url;
-  return `${API_URL.replace('/api', '')}${url.startsWith('/') ? '' : '/'}${url}`;
-};
+import ProfilePhoto from '@/components/shared/ProfilePhoto';
+import { t } from '@/lib/i18n';
 
 export default function DoctorProfilePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [doctorData, setDoctorData] = useState<any>(null);
-  const [authUser, setAuthUser] = useState<any>(null);
+  const [authUser, setAuthUser] = useState<ReturnType<typeof getCurrentUser>>(null);
   
   const [isEditingMode, setIsEditingMode] = useState(false);
   const [editForm, setEditForm] = useState({ first_name: '', last_name: '', phone_number: '' });
@@ -40,40 +39,29 @@ export default function DoctorProfilePage() {
   const passwordSectionRef = useRef<HTMLDivElement>(null);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const formData = new FormData();
-      formData.append('profile_picture', e.target.files[0]);
-      try {
-        const response = await apiClient.put('/auth/profile/update/', formData, {
-          headers: { 'Content-Type': 'multipart/form-data' }
-        });
-        
-        const newPhotoUrl = response.data.user.profile_picture;
-        const updatedUser = { ...authUser, profile_picture: newPhotoUrl };
-        setAuthUser(updatedUser);
-        
-        const stored = localStorage.getItem('user');
-        if (stored) {
-          localStorage.setItem('user', JSON.stringify({ ...JSON.parse(stored), profile_picture: newPhotoUrl }));
-        }
-        window.dispatchEvent(new Event('userProfileUpdated'));
-      } catch (err) {
-        console.error('Failed to upload profile picture', err);
-      }
+    const file = e.target.files?.[0];
+    if (!file) return;
+    // Lets the same file be chosen again after an error
+    e.target.value = '';
+    try {
+      setProfileMessage('');
+      setProfileError('');
+      setAuthUser(await uploadPhoto(file));
+      setProfileMessage(t('Profile photo updated.'));
+    } catch (err) {
+      setProfileError(errorMessage(err, t('We could not upload this photo. Please try again.')));
     }
   };
 
-  const handleRemovePhoto = () => {
-    const updatedUser = { ...authUser, profile_picture: null };
-    setAuthUser(updatedUser);
-    
-    const stored = localStorage.getItem('user');
-    if (stored) {
-      localStorage.setItem('user', JSON.stringify({ ...JSON.parse(stored), profile_picture: null }));
+  const handleRemovePhoto = async () => {
+    try {
+      setProfileMessage('');
+      setProfileError('');
+      setAuthUser(await removePhoto());
+      setProfileMessage(t('Profile photo removed.'));
+    } catch (err) {
+      setProfileError(errorMessage(err, t('We could not remove your photo. Please try again.')));
     }
-    window.dispatchEvent(new Event('userProfileUpdated'));
-    setProfileMessage("Profile photo removed.");
-    setTimeout(() => setProfileMessage(''), 3000);
   };
 
   const handleChangePassword = async () => {
@@ -84,15 +72,15 @@ export default function DoctorProfilePage() {
     const errors = { current_password: '', new_password: '', confirm_new_password: '' };
     
     if (!passwordForm.current_password) {
-      errors.current_password = 'This field is required';
+      errors.current_password = t('This field is required');
       hasError = true;
     }
     if (!passwordForm.new_password) {
-      errors.new_password = 'This field is required';
+      errors.new_password = t('This field is required');
       hasError = true;
     }
     if (!passwordForm.confirm_new_password) {
-      errors.confirm_new_password = 'This field is required';
+      errors.confirm_new_password = t('This field is required');
       hasError = true;
     }
 
@@ -103,11 +91,11 @@ export default function DoctorProfilePage() {
     }
 
     try {
-      const response = await apiClient.post('/auth/change-password/', passwordForm);
-      setPasswordSuccessMessage('Password updated successfully');
+      await apiClient.post('/auth/change-password/', passwordForm);
+      setPasswordSuccessMessage(t('Password updated successfully'));
       setPasswordForm({ current_password: '', new_password: '', confirm_new_password: '' });
-    } catch (err: any) {
-      const errorMsg = err.response?.data?.error || 'Failed to change password';
+    } catch (err) {
+      const errorMsg = errorMessage(err, t('We could not change your password. Please try again.'));
       const newErrors = { current_password: '', new_password: '', confirm_new_password: '' };
       
       if (errorMsg.toLowerCase().includes('current password')) {
@@ -115,7 +103,7 @@ export default function DoctorProfilePage() {
       } else if (errorMsg.toLowerCase().includes('match')) {
         newErrors.confirm_new_password = errorMsg;
       } else {
-        newErrors.current_password = errorMsg;
+        newErrors.new_password = errorMsg;
       }
       setPasswordFieldErrors(newErrors);
       passwordSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -127,11 +115,11 @@ export default function DoctorProfilePage() {
       setProfileMessage('');
       setProfileError('');
       const response = await apiClient.put('/auth/profile/update/', editForm);
-      setProfileMessage(response.data.message || 'Profile updated successfully (Note: Specialty update not supported by backend)');
+      setProfileMessage(t('Profile updated successfully'));
       setIsEditingMode(false);
       
-      const updatedUser = { ...authUser, ...editForm };
-      setAuthUser(updatedUser);
+      storeUser(response.data.user);
+      setAuthUser(getCurrentUser());
       
       setDoctorData({
         ...doctorData,
@@ -139,13 +127,9 @@ export default function DoctorProfilePage() {
         phone_number: editForm.phone_number
       });
       
-      const stored = localStorage.getItem('user');
-      if (stored) {
-        localStorage.setItem('user', JSON.stringify({ ...JSON.parse(stored), ...editForm }));
-      }
       setTimeout(() => setProfileMessage(''), 3000);
-    } catch (err: any) {
-      setProfileError(err.response?.data?.error || 'Failed to update details');
+    } catch (err) {
+      setProfileError(errorMessage(err, t('We could not save your details. Please try again.')));
       setTimeout(() => setProfileError(''), 3000);
     }
   };
@@ -191,7 +175,7 @@ export default function DoctorProfilePage() {
   if (!doctorData) {
     return (
       <div className="min-h-full pb-12 bg-gray-50 dark:bg-gray-900 p-8 text-center">
-        <p className="text-gray-500">Failed to load profile. Please try again later.</p>
+        <p className="text-gray-500">{t('Failed to load profile. Please try again later.')}</p>
       </div>
     );
   }
@@ -217,21 +201,21 @@ export default function DoctorProfilePage() {
         <div className="mb-8 flex justify-between items-end">
           <div>
             <h1 className="text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight mb-2">
-              Doctor Profile
+              {t('Doctor Profile')}
             </h1>
             <p className="text-gray-600 dark:text-gray-400 text-lg">
-              Your NephroSasa provider information.
+              {t('Your NephroSasa provider information.')}
             </p>
           </div>
           {!isEditingMode ? (
             <Button variant="outline" size="sm" onClick={() => setIsEditingMode(true)} className="bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700">
               <Edit2 size={14} className="mr-2" />
-              Edit Profile
+              {t('Edit Profile')}
             </Button>
           ) : (
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setIsEditingMode(false)}>Cancel</Button>
-              <Button variant="primary" size="sm" onClick={handleSaveDetails}>Save</Button>
+              <Button variant="outline" size="sm" onClick={() => setIsEditingMode(false)}>{t('Cancel')}</Button>
+              <Button variant="primary" size="sm" onClick={handleSaveDetails}>{t('Save')}</Button>
             </div>
           )}
         </div>
@@ -242,7 +226,7 @@ export default function DoctorProfilePage() {
               <div className="absolute -bottom-16 left-8 flex flex-col items-center">
                 <div className="w-28 h-28 rounded-full border-4 border-white dark:border-gray-800 bg-white dark:bg-gray-700 flex items-center justify-center text-4xl font-bold text-primary shadow-md overflow-hidden relative group">
                   {authUser?.profile_picture ? (
-                    <img src={getImageUrl(authUser.profile_picture)} alt="Profile" className="w-full h-full object-cover" />
+                    <ProfilePhoto src={authUser.profile_picture} alt={t('Profile')} />
                   ) : (
                     <span>{doctorData.full_name?.charAt(0) || 'D'}</span>
                   )}
@@ -258,7 +242,7 @@ export default function DoctorProfilePage() {
                   type="file" 
                   ref={fileInputRef} 
                   className="hidden" 
-                  accept="image/*" 
+                  accept="image/jpeg,image/png,image/webp" 
                   onChange={handleFileChange} 
                 />
 
@@ -267,7 +251,7 @@ export default function DoctorProfilePage() {
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Edit2 size={12} />
-                  Edit Photo
+                  {t('Edit Photo')}
                 </button>
               </div>
             </div>
@@ -286,11 +270,11 @@ export default function DoctorProfilePage() {
                 <div>
                   {doctorData.is_verified ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold bg-green-50 text-green-700 border border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800/50 shadow-sm">
-                      <CheckCircle size={16} /> Verified Provider
+                      <CheckCircle size={16} />{' '}{t('Verified Provider')}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800/50 shadow-sm">
-                      <ShieldAlert size={16} /> Verification Pending
+                      <ShieldAlert size={16} />{' '}{t('Verification Pending')}
                     </span>
                   )}
                 </div>
@@ -301,7 +285,7 @@ export default function DoctorProfilePage() {
                   <>
                     <div className="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-700">
                       <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-2">
-                        <User size={16} /> First Name
+                        <User size={16} />{' '}{t('First Name')}
                       </label>
                       <input 
                         type="text" 
@@ -312,7 +296,7 @@ export default function DoctorProfilePage() {
                     </div>
                     <div className="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-700">
                       <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-2">
-                        <User size={16} /> Last Name
+                        <User size={16} />{' '}{t('Last Name')}
                       </label>
                       <input 
                         type="text" 
@@ -326,7 +310,7 @@ export default function DoctorProfilePage() {
                   <div className="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-700 flex items-start gap-3 md:col-span-2">
                     <User className="text-primary mt-1" size={20} />
                     <div>
-                      <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-0.5">Full Name</p>
+                      <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-0.5">{t('Full Name')}</p>
                       <p className="font-semibold text-gray-900 dark:text-white">{doctorData.full_name}</p>
                     </div>
                   </div>
@@ -335,7 +319,7 @@ export default function DoctorProfilePage() {
                 <div className="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-700 flex items-start gap-3">
                   <Mail className="text-primary mt-1" size={20} />
                   <div>
-                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-0.5">Email Address</p>
+                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-0.5">{t('Email Address')}</p>
                     <p className="font-semibold text-gray-900 dark:text-white">{authUser?.email || 'N/A'}</p>
                   </div>
                 </div>
@@ -343,7 +327,7 @@ export default function DoctorProfilePage() {
                 <div className="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-700 flex items-start gap-3">
                   <Phone className="text-primary mt-1" size={20} />
                   <div className="w-full">
-                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-0.5">Phone Number</p>
+                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-0.5">{t('Phone Number')}</p>
                     {isEditingMode ? (
                       <input 
                         type="text" 
@@ -352,7 +336,7 @@ export default function DoctorProfilePage() {
                         className="w-full mt-1 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg p-2 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary"
                       />
                     ) : (
-                      <p className="font-semibold text-gray-900 dark:text-white">{doctorData.phone_number || 'Not provided'}</p>
+                      <p className="font-semibold text-gray-900 dark:text-white">{doctorData.phone_number || t('Not provided')}</p>
                     )}
                   </div>
                 </div>
@@ -360,7 +344,7 @@ export default function DoctorProfilePage() {
                 <div className="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-700 flex items-start gap-3 md:col-span-2">
                   <Hash className="text-primary mt-1" size={20} />
                   <div>
-                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-0.5">RMDC License Number <span className="text-xs ml-2 text-amber-600 dark:text-amber-400 font-normal border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 px-1.5 py-0.5 rounded">Read-only</span></p>
+                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-0.5">{t('RMDC License Number')}{' '}<span className="text-xs ml-2 text-amber-600 dark:text-amber-400 font-normal border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 px-1.5 py-0.5 rounded">{t('Read-only')}</span></p>
                     <p className="font-semibold text-gray-900 dark:text-white font-mono">{doctorData.rmdc_number}</p>
                   </div>
                 </div>
@@ -374,7 +358,7 @@ export default function DoctorProfilePage() {
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-full border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 flex items-center justify-center overflow-hidden shrink-0">
                   {authUser?.profile_picture ? (
-                    <img src={getImageUrl(authUser.profile_picture)} alt="Profile preview" className="w-full h-full object-cover" />
+                    <ProfilePhoto src={authUser.profile_picture} alt={t('Profile preview')} />
                   ) : (
                     <User size={24} className="text-gray-400" />
                   )}
@@ -382,10 +366,10 @@ export default function DoctorProfilePage() {
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-1 flex items-center gap-2">
                     <Camera size={18} className="text-gray-500" />
-                    Profile Photo
+                    {t('Profile Photo')}
                   </h3>
                   <p className="text-sm text-gray-500 dark:text-gray-400">
-                    Remove your current profile photo.
+                    {t('Remove your current profile photo.')}
                   </p>
                 </div>
               </div>
@@ -397,7 +381,7 @@ export default function DoctorProfilePage() {
                 className="border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-900/20 disabled:opacity-50 disabled:pointer-events-none"
               >
                 <Trash2 size={16} className="mr-2" />
-                Remove Photo
+                {t('Remove Photo')}
               </Button>
             </div>
           </Card>
@@ -407,12 +391,12 @@ export default function DoctorProfilePage() {
             <Card className="shadow-xl shadow-primary/5 p-6 border-t-4 border-accent">
               <h3 className="font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                 <Shield size={18} className="text-accent" />
-                Change Password
+                {t('Change Password')}
               </h3>
               
               <div className="space-y-4 max-w-md">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Current Password</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('Current Password')}</label>
                   <div className="relative">
                     <input 
                       type={showCurrentPassword ? "text" : "password"}
@@ -433,7 +417,7 @@ export default function DoctorProfilePage() {
                   )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">New Password</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('New Password')}</label>
                   <div className="relative">
                     <input 
                       type={showNewPassword ? "text" : "password"}
@@ -454,7 +438,7 @@ export default function DoctorProfilePage() {
                   )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Confirm New Password</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('Confirm New Password')}</label>
                   <div className="relative">
                     <input 
                       type={showConfirmPassword ? "text" : "password"}
@@ -476,7 +460,7 @@ export default function DoctorProfilePage() {
                 </div>
                 
                 <div className="pt-2">
-                  <Button variant="primary" onClick={handleChangePassword}>Update Password</Button>
+                  <Button variant="primary" onClick={handleChangePassword}>{t('Update Password')}</Button>
                   {passwordSuccessMessage && (
                     <p className="text-green-600 text-sm mt-2">{passwordSuccessMessage}</p>
                   )}
@@ -484,6 +468,8 @@ export default function DoctorProfilePage() {
               </div>
             </Card>
           </div>
+
+          <DeleteAccount />
         </div>
       </div>
     </div>
