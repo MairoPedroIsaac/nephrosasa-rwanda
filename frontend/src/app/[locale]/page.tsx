@@ -53,7 +53,7 @@ const stats = [
 
 const features = [
   { title: 'Longitudinal Vital Tracking', description: 'Track your blood pressure and blood sugar readings across multiple clinic visits over time' },
-  { title: 'AI Kidney Risk Scoring', description: 'Predictive Random Forest machine learning model analyzes your vital trajectory to detect silent kidney decline' },
+  { title: 'Kidney Health Tracking', description: 'Log your blood pressure, blood sugar and lab results, and follow how they change over time' },
   { title: 'Remote Nephrologist Consultation', description: 'Connect directly with Kigali-based specialists without leaving your district when alerts trigger' },
   { title: 'QR Health Record Sharing', description: 'Securely share your longitudinal health records with any doctor instantly via a QR scan' },
   { title: 'Mobile Money Payments', description: 'Pay for remote specialist consultations seamlessly using MTN Mobile Money or Airtel Money' },

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import apiClient from '@/lib/api';
 import { ArrowRight, QrCode, Shield, Check, Stethoscope, FileText, CreditCard } from 'lucide-react';
 
 export default function RegisterDoctorPage() {
@@ -43,42 +44,34 @@ export default function RegisterDoctorPage() {
     setError('');
     
     try {
-      const response = await fetch('http://localhost:8000/api/auth/register/doctor/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: formData.email,
-          password: formData.password,
-          first_name: formData.firstName,
-          last_name: formData.lastName,
-          full_name: `${formData.firstName} ${formData.lastName}`,
-          rmdc_number: formData.licenseNumber,
-          specialty: formData.specialization,
-          phone_number: formData.phoneNumber,
-        }),
-      });
-      
-      const data = await response.json();
-      
-      if (response.ok) {
-        setSuccessMsg('Account created successfully!');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        if (data.access && data.refresh) {
-          localStorage.setItem('access_token', data.access);
-          localStorage.setItem('refresh_token', data.refresh);
-          localStorage.setItem('user', JSON.stringify(data.user || {}));
-        }
-        setTimeout(() => {
-          setLoading(false);
-          router.push('/en/doctor/dashboard');
-        }, 1500);
-      } else {
-        setError(typeof data === 'object' ? JSON.stringify(data) : 'Registration failed');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        setLoading(false);
+      // The server can take a minute to wake up, so allow longer than usual
+      const { data } = await apiClient.post('/auth/register/doctor/', {
+        email: formData.email,
+        password: formData.password,
+        first_name: formData.firstName,
+        last_name: formData.lastName,
+        full_name: `${formData.firstName} ${formData.lastName}`,
+        rmdc_number: formData.licenseNumber,
+        specialty: formData.specialization,
+        phone_number: formData.phoneNumber,
+      }, { timeout: 90000 });
+
+      setSuccessMsg('Account created. Patient records and bookings open once your RMDC number is verified.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (data.access && data.refresh) {
+        localStorage.setItem('access_token', data.access);
+        localStorage.setItem('refresh_token', data.refresh);
+        localStorage.setItem('user', JSON.stringify(data.user || {}));
       }
-    } catch (err) {
-      setError('An error occurred during registration.');
+      setTimeout(() => {
+        setLoading(false);
+        router.push('/en/doctor/dashboard');
+      }, 3000);
+    } catch (err: any) {
+      // The server answers with { field: ["message"] } or { error: "message" }
+      const problems = err.response?.status < 500 ? err.response?.data : null;
+      const first = problems && typeof problems === 'object' ? Object.values(problems).flat()[0] : null;
+      setError(typeof first === 'string' ? first : 'We could not create your account. Please check your details and try again.');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       setLoading(false);
     }

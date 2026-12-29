@@ -184,7 +184,7 @@ export default function AboutPage() {
                   We discovered that blood pressure and blood sugar readings were regularly captured at district NCD clinics, but no system analyzed these readings longitudinally over time. Patients were reaching irreversible Stage 5 kidney failure silently.
                 </p>
                 <p>
-                  To solve this, we combined unified longitudinal health records with an AI Chronic Kidney Disease risk scoring engine and alert-triggered remote nephrologist consultations.
+                  To solve this, we combined unified longitudinal health records with remote nephrologist consultations.
                 </p>
                 <p className="font-semibold text-gray-900 dark:text-white">
                   By detecting dangerous trajectories early, we prevent catastrophic dialysis costs and save lives.

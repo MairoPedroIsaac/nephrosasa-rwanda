@@ -6,12 +6,28 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { QrCode, Copy, RefreshCw, CheckCircle, Info, ShieldAlert } from 'lucide-react';
 import { isAuthenticated } from '@/lib/auth';
+import QRCode from 'react-qr-code';
 import apiClient from '@/lib/api';
+import { RECORD_SHARING_ENABLED } from '@/lib/features';
+import SharingPaused from '@/components/shared/SharingPaused';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Collapsible from '@/components/ui/Collapsible';
 
 export default function ShareRecordPage() {
+  if (!RECORD_SHARING_ENABLED) {
+    return (
+      <SharingPaused
+        message="We have switched off all share links and QR codes, including older ones, while we make them safer. Your readings are still saved, and you can show them to your doctor from Health History."
+        href="/en/patient/records"
+        action="Open Health History"
+      />
+    );
+  }
+  return <ShareRecord />;
+}
+
+function ShareRecord() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [shareData, setShareData] = useState<any>(null);
@@ -70,7 +86,6 @@ export default function ShareRecordPage() {
   }
 
   const fullUrl = shareData ? `${window.location.origin}/en${shareData.share_url}` : '';
-  const qrCodeUrl = shareData ? `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(fullUrl)}` : '';
 
   return (
     <div className="min-h-full pb-12 bg-gray-50 dark:bg-gray-900 transition-colors p-4 sm:p-6 lg:p-8">
@@ -100,7 +115,7 @@ export default function ShareRecordPage() {
                 </div>
                 
                 <div className="bg-white p-4 rounded-xl shadow-md border border-gray-100 mb-6">
-                  <img src={qrCodeUrl} alt="Health Record QR Code" width={200} height={200} className="mx-auto" />
+                  <QRCode value={fullUrl} size={200} title="Health Record QR Code" className="mx-auto" />
                 </div>
 
                 <div className="w-full max-w-md mb-6">
@@ -182,7 +197,7 @@ export default function ShareRecordPage() {
                       3
                     </div>
                     <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm">
-                      <p className="text-gray-700 dark:text-gray-300 font-medium">They scan it to instantly access your full kidney health history, including risk scores and vital trends</p>
+                      <p className="text-gray-700 dark:text-gray-300 font-medium">They scan it to instantly access your kidney health history and vital trends</p>
                     </div>
                   </div>
 

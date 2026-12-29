@@ -23,7 +23,19 @@ class PatientProfileAdmin(admin.ModelAdmin):
 
 @admin.register(VitalLog)
 class VitalLogAdmin(admin.ModelAdmin):
-    list_display = ['patient', 'systolic_bp', 'diastolic_bp', 'blood_sugar', 'ai_risk_score', 'recorded_at']
+    list_display = ['patient', 'systolic_bp', 'diastolic_bp', 'blood_sugar_mmol', 'recorded_at']
+    # The risk score stays hidden until a clinician has reviewed the model
+    exclude = ['ai_risk_score', 'confidence_percentage']
+
+    @admin.display(description='Blood sugar (mmol/L)', ordering='blood_sugar')
+    def blood_sugar_mmol(self, log):
+        return log.blood_sugar
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == 'blood_sugar':
+            field.help_text = 'Blood sugar level (mmol/L)'
+        return field
 
 @admin.register(HealthRecordShare)
 class HealthRecordShareAdmin(admin.ModelAdmin):

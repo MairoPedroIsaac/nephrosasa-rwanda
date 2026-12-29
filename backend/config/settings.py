@@ -186,5 +186,9 @@ MTN_API_SECRET = os.getenv('MTN_API_SECRET', '')
 AIRTEL_API_KEY = os.getenv('AIRTEL_API_KEY', '')
 AIRTEL_API_SECRET = os.getenv('AIRTEL_API_SECRET', '')
 
+# Record sharing is paused until links expire and require a verified doctor.
+# While this is False every share link, including existing ones, stops working.
+RECORD_SHARING_ENABLED = False
+
 # SendGrid Email API Settings
 SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY', '')
