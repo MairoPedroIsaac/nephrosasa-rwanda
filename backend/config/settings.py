@@ -8,6 +8,9 @@ from datetime import timedelta
 import os
 from dotenv import load_dotenv
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+
+from config.database_guard import UnsafeDatabaseError, check_database_url
 
 # Load environment variables from .env file
 load_dotenv()
@@ -80,13 +83,21 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
-_DATABASE_URL = os.getenv('DATABASE_URL', f'sqlite:///{BASE_DIR}/db.sqlite3')
+# Render sets RENDER=true on the live server. Everywhere else, only a database
+# on this computer is allowed, so local work can never touch patient data.
+ON_SERVER = os.getenv('RENDER', '').lower() == 'true'
+_DATABASE_URL = os.getenv('DATABASE_URL') or f'sqlite:///{BASE_DIR}/db.sqlite3'
+try:
+    check_database_url(_DATABASE_URL, ON_SERVER)
+except UnsafeDatabaseError as error:
+    raise ImproperlyConfigured(str(error)) from None
+
 DATABASES = {
     'default': dj_database_url.parse(
         _DATABASE_URL,
         conn_max_age=600,
-        # SSL for the hosted PostgreSQL database; local SQLite has no SSL
-        ssl_require=not _DATABASE_URL.startswith('sqlite'),
+        # SSL for the hosted PostgreSQL database; local databases have no SSL
+        ssl_require=ON_SERVER and not _DATABASE_URL.startswith('sqlite'),
     )
 }
 
