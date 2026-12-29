@@ -31,10 +31,10 @@ def test_get_risk_label_boundaries():
     Test the risk label logic directly for all required boundary cases.
     """
     assert get_risk_label(0.0)[0] == "low"
-    assert get_risk_label(0.29)[0] == "low"
-    assert get_risk_label(0.3)[0] == "medium"
-    assert get_risk_label(0.59)[0] == "medium"
-    assert get_risk_label(0.6)[0] == "high"
+    assert get_risk_label(0.44)[0] == "low"
+    assert get_risk_label(0.45)[0] == "medium"
+    assert get_risk_label(0.69)[0] == "medium"
+    assert get_risk_label(0.70)[0] == "high"
     assert get_risk_label(1.0)[0] == "high"
 
 def test_end_to_end_profiles(loaded_model, loaded_scaler):

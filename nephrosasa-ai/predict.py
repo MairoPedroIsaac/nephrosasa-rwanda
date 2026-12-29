@@ -2,8 +2,15 @@
 # NephroSasa Rwanda - Prediction Module
 # Uses the same 10 columns as the trained model
 
+import sys
+from pathlib import Path
+
 import joblib
 import pandas as pd
+
+# The app and this module share the same risk cut-offs
+sys.path.append(str(Path(__file__).resolve().parent.parent / 'backend' / 'api'))
+import risk_levels
 
 # Load the trained model and scaler
 model = joblib.load('models/nephrosasa_model.pkl')
@@ -13,12 +20,7 @@ def get_risk_label(probability):
     """
     Convert model probability (0 to 1) into risk level.
     """
-    if probability < 0.3:
-        return "low", probability
-    elif probability < 0.6:
-        return "medium", probability
-    else:
-        return "high", probability
+    return risk_levels.get_risk_label(probability).lower(), probability
 
 def predict_kidney_risk(patient_data):
     """
@@ -71,7 +73,7 @@ if __name__ == "__main__":
     sample_patient = {
         'SystolicBP': 130.0,
         'DiastolicBP': 85.0,
-        'FastingBloodSugar': 110.0,
+        'FastingBloodSugar': 6.1,
         'HbA1c': 5.8,
         'SerumCreatinine': 1.1,
         'GFR': 95.0,

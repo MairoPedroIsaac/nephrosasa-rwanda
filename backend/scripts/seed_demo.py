@@ -6,7 +6,7 @@ who follows that patient, so both dashboards have something to show.
 Safe to run more than once.
 
 Run against the LOCAL SQLite database only:
-    DATABASE_URL=sqlite:///db.sqlite3 python manage.py shell < scripts/seed_demo.py
+    DATABASE_URL=sqlite:///db.sqlite3 python manage.py shell -c "exec(open('scripts/seed_demo.py', encoding='utf-8').read())"
 """
 from datetime import timedelta
 

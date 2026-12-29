@@ -5,6 +5,8 @@ import joblib
 import pandas as pd
 from django.conf import settings
 
+from .risk_levels import get_risk_label
+
 logger = logging.getLogger(__name__)
 
 MODELS = settings.BASE_DIR / 'api' / 'ml_models'
@@ -14,14 +16,6 @@ try:
 except Exception as error:
     logger.warning('Risk model not loaded: %s', error)
     model = scaler = None
-
-
-def get_risk_label(probability):
-    if probability < 0.45:
-        return 'LOW'
-    if probability < 0.70:
-        return 'MEDIUM'
-    return 'HIGH'
 
 
 def score(log):

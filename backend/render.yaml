@@ -1,25 +1,29 @@
-databases:
-  - name: nephrosasa-db
-    databaseName: nephrosasa
-    user: nephrosasa_user
-    plan: free
-
+# The live setup on Render, kept here for reference. Secret values are typed in
+# the Render dashboard (sync: false) and must never be written in this file.
 services:
   - type: web
-    name: nephrosasa-api
-    env: python
-    buildCommand: "./build.sh"
-    startCommand: "gunicorn config.wsgi:application"
+    name: nephrosasa-rwanda
+    runtime: python
+    plan: free
+    rootDir: backend
+    # Installs packages, collects static files and runs database migrations.
+    # Take a database backup before deploying a new migration.
+    buildCommand: ./build.sh
+    startCommand: gunicorn config.wsgi:application
     envVars:
+      # Supabase PostgreSQL connection string
       - key: DATABASE_URL
-        fromDatabase:
-          name: nephrosasa-db
-          property: connectionString
+        sync: false
       - key: SECRET_KEY
-        generateValue: true
+        sync: false
       - key: DEBUG
         value: "False"
       - key: ALLOWED_HOSTS
-        value: "nephrosasa-api.onrender.com"
-      - key: RESEND_API_KEY
+        value: nephrosasa-rwanda.onrender.com
+      - key: FRONTEND_URL
+        value: https://nephrosasa-rwanda.vercel.app
+      - key: SENDGRID_API_KEY
         sync: false
+      # Set to False to switch off every share link and patient record at once
+      - key: RECORD_SHARING_ENABLED
+        value: "True"
