@@ -97,6 +97,8 @@ class HiddenRiskScoreTests(SafetyTestCase):
         self.assertNoRisk(self.client.get('/api/vitals/history/'))
 
     def test_not_in_emails(self):
+        User.objects.filter(pk=self.patient.pk).update(email_verified_at=timezone.now())
+        self.patient.refresh_from_db()
         self.client.force_authenticate(self.patient)
         self.client.post('/api/vitals/log/', {'systolic_bp': 200, 'diastolic_bp': 120, 'blood_sugar': 20}, format='json')
         self.client.force_authenticate(None)
@@ -187,9 +189,9 @@ class DoctorVerificationTests(SafetyTestCase):
 
     def test_patients_can_only_book_verified_doctors(self):
         self.client.force_authenticate(self.patient)
-        booking = {'consultation_type': 'virtual', 'scheduled_date': '2030-01-01', 'scheduled_time': '10:00 AM'}
+        booking = {'consultation_type': 'virtual', 'scheduled_date': str(timezone.localdate() + timedelta(days=7)), 'scheduled_time': '10:00 AM'}
         blocked = self.client.post('/api/consultations/book/', {**booking, 'doctor_id': self.unverified.id}, format='json')
-        self.assertEqual(blocked.status_code, 404)
+        self.assertEqual(blocked.status_code, 400)
         self.assertEqual(Consultation.objects.count(), 0)
         allowed = self.client.post('/api/consultations/book/', {**booking, 'doctor_id': self.verified.id}, format='json')
         self.assertEqual(allowed.status_code, 201)

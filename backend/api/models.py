@@ -20,7 +20,10 @@ class CustomUser(AbstractUser):
     
     email = models.EmailField(unique=True)
     phone_number = models.CharField(max_length=15, blank=True, null=True)
+    # No longer used: photos are kept in ProfilePhoto. Left in place so nothing is deleted.
     profile_picture = models.ImageField(upload_to='profiles/', null=True, blank=True)
+    # Empty until the person opens the link sent to their address
+    email_verified_at = models.DateTimeField(null=True, blank=True)
 
     class Meta(AbstractUser.Meta):
         constraints = [
@@ -146,3 +149,44 @@ class LoginAttempt(models.Model):
     failures = models.PositiveSmallIntegerField(default=0)
     last_failure = models.DateTimeField()
     locked_until = models.DateTimeField(null=True, blank=True)
+
+
+class ProfilePhoto(models.Model):
+    """A small profile photo, kept in the database so only its owner can load it."""
+    user = models.OneToOneField(CustomUser, on_delete=models.CASCADE, related_name='photo')
+    image = models.BinaryField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class AccessLog(models.Model):
+    """Who was given access to a patient's record, who opened it, and when."""
+    ACTIONS = (
+        ('access_granted', 'Was given access'),
+        ('record_viewed', 'Opened the record'),
+        ('access_removed', 'Access was removed'),
+    )
+    patient = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='access_logs')
+    doctor = models.ForeignKey(DoctorProfile, on_delete=models.SET_NULL, null=True, related_name='access_logs')
+    # Kept as text too, so the history still makes sense if the doctor's account is deleted
+    doctor_name = models.CharField(max_length=255)
+    action = models.CharField(max_length=20, choices=ACTIONS)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    @classmethod
+    def record(cls, patient, doctor, action):
+        cls.objects.create(patient=patient, doctor=doctor, doctor_name=doctor.full_name, action=action)
+
+    def __str__(self):
+        return f"{self.doctor_name}: {self.get_action_display()}"
+
+
+class AccountDeletionRequest(models.Model):
+    """A user's request to have their account and data deleted. An admin carries it out."""
+    user = models.OneToOneField(CustomUser, on_delete=models.CASCADE, related_name='deletion_request')
+    requested_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Deletion requested by {self.user.username}"

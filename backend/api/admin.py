@@ -5,7 +5,8 @@ from django.contrib.auth.forms import AdminUserCreationForm
 from django.template.response import TemplateResponse
 
 from .models import (
-    CustomUser, PatientProfile, DoctorProfile, VitalLog, HealthRecordShare, Consultation, DoctorPatient, PolicyConsent,
+    AccessLog, AccountDeletionRequest, Consultation, CustomUser, DoctorPatient, DoctorProfile, HealthRecordShare,
+    PatientProfile, PolicyConsent, VitalLog,
 )
 from .sessions import end_all_sessions
 from .views import send_password_reset
@@ -90,12 +91,26 @@ class ConsultationAdmin(admin.ModelAdmin):
     list_display = ['patient', 'doctor', 'scheduled_date', 'status']
     list_editable = ['status']
 
-@admin.register(PolicyConsent)
-class PolicyConsentAdmin(admin.ModelAdmin):
-    list_display = ['user', 'policy_version', 'accepted_at']
-
+class ReadOnlyAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+@admin.register(PolicyConsent)
+class PolicyConsentAdmin(ReadOnlyAdmin):
+    list_display = ['user', 'policy_version', 'accepted_at']
+
+
+@admin.register(AccessLog)
+class AccessLogAdmin(ReadOnlyAdmin):
+    list_display = ['created_at', 'patient', 'doctor_name', 'action']
+    list_filter = ['action']
+
+
+@admin.register(AccountDeletionRequest)
+class AccountDeletionRequestAdmin(ReadOnlyAdmin):
+    """To carry out a request, open the user it names and press Delete there."""
+    list_display = ['user', 'requested_at']

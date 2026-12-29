@@ -140,9 +140,7 @@ STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
-# Media files (User uploads)
-MEDIA_URL = 'media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+# No media folder: profile photos are kept in the database (api/photos.py)
 
 
 # Default primary key field type
@@ -168,6 +166,7 @@ REST_FRAMEWORK = {
         'register': '30/hour',
         'password_reset': '20/hour',
         'reset_email': '5/hour',
+        'verify_email': '5/hour',
         'share_code': '30/min',
     },
 }
@@ -197,6 +196,10 @@ CORS_ALLOWED_ORIGINS = [FRONTEND_URL]
 # Cookies travel only over HTTPS on the live server
 SESSION_COOKIE_SECURE = ON_SERVER
 CSRF_COOKIE_SECURE = ON_SERVER
+if ON_SERVER:
+    # Render ends HTTPS in front of the app and says so in this header
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
 
 
 # Mobile Money API Settings (you'll add real keys later)
@@ -215,5 +218,7 @@ PRIVACY_POLICY_VERSION = '2026-12-29'
 
 # Email (SendGrid)
 SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY', '')
+if ON_SERVER and not SENDGRID_API_KEY:
+    raise ImproperlyConfigured('SENDGRID_API_KEY is missing in Render. Password resets need it.')
 EMAIL_FROM_ADDRESS = os.getenv('EMAIL_FROM_ADDRESS', 'isaacmairopedro@gmail.com')
 EMAIL_IN_BACKGROUND = True

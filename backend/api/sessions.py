@@ -32,6 +32,12 @@ class ApiView(views.APIView):
         if request.method not in SAFE_METHODS and not request.headers.get('X-NephroSasa-Client'):
             raise exceptions.PermissionDenied('This request did not come from the NephroSasa website.')
 
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        # Health data must never be kept by a browser or a server in between
+        response['Cache-Control'] = 'no-store, private'
+        return response
+
 
 def start_session(response, user):
     """Log the user in on this device."""

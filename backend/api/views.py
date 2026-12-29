@@ -4,8 +4,10 @@ from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
+from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
@@ -18,10 +20,15 @@ from . import login_limits, risk
 from .backends import find_user
 from .exposed_password import is_exposed_password
 from .mail import send_email
-from .models import Consultation, DoctorPatient, DoctorProfile, HealthRecordShare, PatientProfile, PolicyConsent, VitalLog
+from .models import (
+    AccessLog, AccountDeletionRequest, Consultation, DoctorPatient, DoctorProfile, HealthRecordShare, PatientProfile,
+    PolicyConsent, ProfilePhoto, VitalLog,
+)
 from .permissions import IsPatient, IsVerifiedDoctor
+from .photos import PhotoError, clean_photo
 from .serializers import (
-    ProfileUpdateSerializer, RegisterDoctorSerializer, RegisterPatientSerializer, UserSerializer, VitalLogSerializer,
+    BookingSerializer, ConsultationUpdateSerializer, ProfileUpdateSerializer, RegisterDoctorSerializer,
+    RegisterPatientSerializer, UserSerializer, VitalLogSerializer,
 )
 from .sessions import ApiView, clear_session, end_all_sessions, end_session, renew_session, start_session
 from .throttles import ResetEmailThrottle
@@ -48,6 +55,21 @@ def make_username(email):
     return username
 
 
+def send_verification(user):
+    """
+    Email a link that confirms the address. The email repeats nothing the person typed,
+    so nobody can use registration to send their own message to a stranger.
+    """
+    token = signing.dumps({'user': user.pk, 'email': user.email}, salt='verify-email')
+    link = f'{settings.FRONTEND_URL}/en/verify-email?token={token}'
+    if settings.DEBUG and not settings.SENDGRID_API_KEY:
+        print(f'\n[Confirm email] Local link:\n{link}\n')
+    send_email(user.email, 'Confirm your email - NephroSasa Rwanda', 'Welcome to NephroSasa Rwanda', [
+        'An account was created with this email address. Please confirm that it is yours. The link expires in 3 days.',
+        'If you did not create this account, you can ignore this email.',
+    ], ('Confirm my email', link))
+
+
 class RegisterView(ApiView):
     """Shared steps of patient and doctor registration. The server alone decides the role."""
     permission_classes = [AllowAny]
@@ -57,9 +79,6 @@ class RegisterView(ApiView):
     role = None
 
     def create_profile(self, user, data):
-        raise NotImplementedError
-
-    def send_welcome(self, user):
         raise NotImplementedError
 
     def post(self, request):
@@ -78,7 +97,7 @@ class RegisterView(ApiView):
         except IntegrityError:
             # Someone registered the same details a moment earlier
             return Response({'error': 'An account with these details already exists.'}, status=status.HTTP_400_BAD_REQUEST)
-        self.send_welcome(user)
+        send_verification(user)
         return start_session(Response({'user': UserSerializer(user).data}, status=status.HTTP_201_CREATED), user)
 
 
@@ -92,12 +111,6 @@ class RegisterPatientView(RegisterView):
             emergency_contact_name=data['emergency_contact_name'], emergency_contact_phone=data['emergency_contact_phone'],
         )
 
-    def send_welcome(self, user):
-        send_email(user.email, 'Welcome to NephroSasa Rwanda', 'Welcome to NephroSasa Rwanda', [
-            'Your patient account is ready.',
-            'Log in to your dashboard to add your first readings and follow them over time.',
-        ])
-
 
 class RegisterDoctorView(RegisterView):
     serializer_class = RegisterDoctorSerializer
@@ -108,12 +121,6 @@ class RegisterDoctorView(RegisterView):
             user=user, full_name=user.get_full_name(), rmdc_number=data['rmdc_number'],
             specialty=data['specialty'], phone_number=data.get('phone_number', ''),
         )
-
-    def send_welcome(self, user):
-        send_email(user.email, 'Welcome to NephroSasa Rwanda', 'Welcome to NephroSasa Rwanda', [
-            'Your doctor account has been created.',
-            'We still need to verify your RMDC licence number. Patient records and bookings open once that is done.',
-        ])
 
 
 class LoginView(ApiView):
@@ -168,8 +175,83 @@ class LogoutView(ApiView):
         return clear_session(Response({'message': 'Logged out.'}))
 
 
+class SendVerificationView(ApiView):
+    """Sends the confirmation email again."""
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'verify_email'
+
+    def post(self, request):
+        if request.user.email_verified_at is None:
+            send_verification(request.user)
+        return Response({'message': 'We sent you a new link.'})
+
+
+class VerifyEmailView(ApiView):
+    """Confirms an email address using the link from the email."""
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        try:
+            data = signing.loads(str(request.data.get('token') or ''), salt='verify-email', max_age=3 * 24 * 60 * 60)
+        except signing.BadSignature:
+            data = {}
+        # The address is checked too, in case it changed after the link was sent
+        user = User.objects.filter(pk=data.get('user'), email=data.get('email'), is_active=True).first()
+        if user is None:
+            return Response({'error': 'This link is invalid or has expired. Log in to get a new one.'}, status=status.HTTP_400_BAD_REQUEST)
+        if user.email_verified_at is None:
+            user.email_verified_at = timezone.now()
+            user.save(update_fields=['email_verified_at'])
+        return Response({'message': 'Your email is confirmed.'})
+
+
+class AccountDeletionView(ApiView):
+    """Asks for the account to be deleted, or takes that request back."""
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
+
+    def post(self, request):
+        if not request.user.check_password(str(request.data.get('password') or '')):
+            return Response({'error': 'Incorrect current password'}, status=status.HTTP_400_BAD_REQUEST)
+        _, created = AccountDeletionRequest.objects.get_or_create(user=request.user)
+        if created:
+            send_email(settings.EMAIL_FROM_ADDRESS, 'Account deletion requested', 'Account deletion requested', [
+                'Someone asked for their NephroSasa Rwanda account to be deleted. Open "Account deletion requests" in admin.',
+            ])
+        return Response({'user': UserSerializer(request.user).data})
+
+    def delete(self, request):
+        AccountDeletionRequest.objects.filter(user=request.user).delete()
+        return Response({'user': UserSerializer(request.user).data})
+
+
+class ProfilePhotoView(ApiView):
+    """The user's own photo. Nobody else can load it."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        photo = ProfilePhoto.objects.filter(user=request.user).first()
+        if photo is None:
+            return Response({'error': 'No photo'}, status=status.HTTP_404_NOT_FOUND)
+        return HttpResponse(bytes(photo.image), content_type='image/jpeg')
+
+    def put(self, request):
+        try:
+            image = clean_photo(request.FILES.get('photo'))
+        except PhotoError as error:
+            return Response({'error': str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        ProfilePhoto.objects.update_or_create(user=request.user, defaults={'image': image})
+        return Response({'user': UserSerializer(request.user).data})
+
+    def delete(self, request):
+        ProfilePhoto.objects.filter(user=request.user).delete()
+        return Response({'user': UserSerializer(request.user).data})
+
+
 class ProfileUpdateView(ApiView):
-    """Updates the user's own name, phone number and photo."""
+    """Updates the user's own name and phone number."""
     permission_classes = [IsAuthenticated]
 
     def put(self, request):
@@ -178,8 +260,6 @@ class ProfileUpdateView(ApiView):
         user = request.user
         for field, value in serializer.validated_data.items():
             setattr(user, field, value)
-        if 'profile_picture' in request.FILES:
-            user.profile_picture = request.FILES['profile_picture']
         user.save()
         if user.role == 'doctor':
             DoctorProfile.objects.filter(user=user).update(full_name=user.get_full_name())
@@ -264,7 +344,9 @@ class PasswordResetConfirmView(ApiView):
             return Response({'error': ' '.join(error.messages)}, status=status.HTTP_400_BAD_REQUEST)
 
         user.set_password(new)
-        user.save(update_fields=['password'])
+        # Opening the link from the email also proves the address is theirs
+        user.email_verified_at = user.email_verified_at or timezone.now()
+        user.save(update_fields=['password', 'email_verified_at'])
         end_all_sessions(user)
         login_limits.clear_failures(user)
         return Response({'message': 'Your password has been reset. You can now log in.'})
@@ -284,9 +366,10 @@ class LogVitalsView(ApiView):
         log = VitalLog(patient=request.user.patient_profile, **serializer.validated_data)
         log.ai_risk_score, log.confidence_percentage = risk.score(log)
         log.save()
-        send_email(request.user.email, 'Reading saved - NephroSasa Rwanda', 'Reading saved', [
-            'A new reading was added to your NephroSasa Rwanda account. Log in to see it.',
-        ])
+        if request.user.email_verified_at:
+            send_email(request.user.email, 'Reading saved - NephroSasa Rwanda', 'Reading saved', [
+                'A new reading was added to your NephroSasa Rwanda account. Log in to see it.',
+            ])
         return Response(VitalLogSerializer(log).data, status=status.HTTP_201_CREATED)
 
 
@@ -352,12 +435,22 @@ class PatientDoctorsView(ApiView):
 
     def delete(self, request, link_id):
         with transaction.atomic():
-            deleted, _ = DoctorPatient.objects.filter(patient=request.user, id=link_id).delete()
-            if not deleted:
+            link = DoctorPatient.objects.filter(patient=request.user, id=link_id).select_related('doctor').first()
+            if link is None:
                 return Response({'error': 'This doctor no longer has access.'}, status=status.HTTP_404_NOT_FOUND)
+            link.delete()
+            AccessLog.record(request.user, link.doctor, 'access_removed')
             # Otherwise the doctor could add themselves again with a link that has not expired yet
             HealthRecordShare.objects.filter(patient=request.user, is_active=True).update(is_active=False)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AccessHistoryView(ApiView):
+    """Who opened this patient's record, newest first."""
+    permission_classes = [IsAuthenticated, IsPatient]
+
+    def get(self, request):
+        return Response(list(AccessLog.objects.filter(patient=request.user).values('id', 'doctor_name', 'action', 'created_at')[:50]))
 
 
 class AddPatientView(ApiView):
@@ -377,6 +470,8 @@ class AddPatientView(ApiView):
                     status=status.HTTP_404_NOT_FOUND,
                 )
             link, created = DoctorPatient.objects.get_or_create(doctor=request.user.doctor_profile, patient=share.patient)
+            if created:
+                AccessLog.record(share.patient, link.doctor, 'access_granted')
         return Response({'id': link.id, 'created': created}, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
@@ -406,6 +501,7 @@ class PatientRecordView(ApiView):
         ).select_related('patient__patient_profile').first()
         if link is None:
             return Response({'error': 'You do not have access to this record. Ask the patient for a new link.'}, status=status.HTTP_404_NOT_FOUND)
+        AccessLog.record(link.patient, request.user.doctor_profile, 'record_viewed')
         vitals = VitalLog.objects.filter(patient=link.patient.patient_profile).order_by('-recorded_at')
         return Response({
             'patient_name': link.patient.get_full_name(),
@@ -450,7 +546,6 @@ class DoctorDashboardView(ApiView):
             'phone_number': profile.phone_number,
             'is_verified': profile.is_verified,
             'total_patients': DoctorPatient.objects.filter(doctor=profile, patient__is_active=True).count() if profile.is_verified else 0,
-            'recent_alerts': [],
             'upcoming_consultations_today': Consultation.objects.filter(
                 doctor=profile, scheduled_date=timezone.localdate(), status='confirmed',
             ).count() if profile.is_verified else 0,
@@ -471,17 +566,20 @@ class BookConsultationView(ApiView):
     permission_classes = [IsAuthenticated, IsPatient]
 
     def post(self, request):
-        try:
-            doctor = DoctorProfile.objects.get(id=request.data.get('doctor_id'), is_verified=True)
-        except (DoctorProfile.DoesNotExist, ValueError, TypeError):
-            return Response({'error': 'Doctor not found'}, status=status.HTTP_404_NOT_FOUND)
-        consultation = Consultation.objects.create(
-            patient=request.user, doctor=doctor,
-            consultation_type=request.data.get('consultation_type'),
-            scheduled_date=request.data.get('scheduled_date'),
-            scheduled_time=request.data.get('scheduled_time'),
-            notes=request.data.get('notes', ''),
-        )
+        serializer = BookingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        with transaction.atomic():
+            # Locking the doctor stops two people from booking the same time at once
+            DoctorProfile.objects.select_for_update().get(pk=data['doctor'].pk)
+            slot = Consultation.objects.filter(
+                scheduled_date=data['scheduled_date'], scheduled_time=data['scheduled_time'], status__in=('pending', 'confirmed'),
+            )
+            if slot.filter(patient=request.user).exists():
+                return Response({'error': 'You already have a consultation at this time.'}, status=status.HTTP_409_CONFLICT)
+            if slot.filter(doctor=data['doctor']).exists():
+                return Response({'error': 'This time is already taken. Please choose another one.'}, status=status.HTTP_409_CONFLICT)
+            consultation = Consultation.objects.create(patient=request.user, **data)
         return Response({
             'id': consultation.id, 'status': consultation.status, 'message': 'Consultation request sent!',
         }, status=status.HTTP_201_CREATED)
@@ -531,9 +629,9 @@ class UpdateConsultationView(ApiView):
         consultation = Consultation.objects.filter(id=consultation_id, doctor=request.user.doctor_profile).first()
         if consultation is None:
             return Response({'error': 'Consultation not found'}, status=status.HTTP_404_NOT_FOUND)
-        if 'status' in request.data:
-            consultation.status = request.data['status']
-        if 'session_link' in request.data:
-            consultation.session_link = request.data['session_link']
+        serializer = ConsultationUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        for field, value in serializer.validated_data.items():
+            setattr(consultation, field, value)
         consultation.save()
         return Response({'message': 'Consultation updated', 'status': consultation.status, 'session_link': consultation.session_link})

@@ -1,3 +1,7 @@
+from datetime import timedelta
+
+from django.utils import timezone
+
 from api.models import DoctorProfile, PatientProfile, Consultation
 from api.testing import DOCTOR_FORM, PASSWORD, ApiTestCase, User
 
@@ -85,7 +89,7 @@ class DoctorIntegrationTests(ApiTestCase):
         data = {
             'doctor_id': self.doctor_profile.id,
             'consultation_type': 'virtual',
-            'scheduled_date': '2030-08-01',
+            'scheduled_date': str(timezone.localdate() + timedelta(days=7)),
             'scheduled_time': '10:00 AM',
             'notes': 'Routine checkup'
         }

@@ -43,7 +43,7 @@ class SettingsTests(SimpleTestCase):
         self.assertIn('FRONTEND_URL is missing', self.load(RENDER='true', SECRET_KEY='real').stderr)
 
     def test_debug_is_never_on_for_the_live_server(self):
-        live = self.load(RENDER='true', SECRET_KEY='real', DEBUG='True', FRONTEND_URL='https://example.com')
+        live = self.load(RENDER='true', SECRET_KEY='real', DEBUG='True', FRONTEND_URL='https://example.com', SENDGRID_API_KEY='key')
         self.assertEqual(live.stdout.strip(), 'False True')
 
 
