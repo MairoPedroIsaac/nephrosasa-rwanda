@@ -13,6 +13,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.utils import timezone
 
+import os
 import uuid
 
 from api.models import Consultation, CustomUser, DoctorPatient, DoctorProfile, HealthRecordShare, PatientProfile, VitalLog
@@ -21,7 +22,9 @@ engine = settings.DATABASES['default']['ENGINE']
 if 'sqlite' not in engine:
     raise SystemExit('Refusing to seed: this is not the local SQLite database. Prefix the command with DATABASE_URL=sqlite:///db.sqlite3')
 
-PASSWORD = 'Demo@2026!'
+PASSWORD = os.getenv('DEMO_PASSWORD')
+if not PASSWORD:
+    raise SystemExit('Set DEMO_PASSWORD in backend/.env first. It becomes the password of both local demo accounts.')
 
 # Patient
 patient, _ = CustomUser.objects.get_or_create(
@@ -80,5 +83,6 @@ Consultation.objects.get_or_create(
 )
 
 print('Demo data ready.')
-print('  Patient: patient@demo.nephrosasa.rw /', PASSWORD)
-print('  Doctor:  doctor@demo.nephrosasa.rw /', PASSWORD)
+print('  Patient: patient@demo.nephrosasa.rw')
+print('  Doctor:  doctor@demo.nephrosasa.rw')
+print('  Password: the DEMO_PASSWORD in backend/.env')

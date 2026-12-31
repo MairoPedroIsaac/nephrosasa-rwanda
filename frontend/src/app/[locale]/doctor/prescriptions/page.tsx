@@ -4,15 +4,12 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { FileText, ArrowRight, Users, ScanLine } from 'lucide-react';
 import apiClient from '@/lib/api';
+import DoctorAccessNotice, { accessDeniedReason } from '@/components/shared/DoctorAccessNotice';
 
 interface Patient {
   patient_name: string;
-  risk_level: string | null;
-  share_token: string;
+  email: string;
 }
-
-const riskDot = (r: string | null) =>
-  r === 'HIGH' ? 'bg-red-500' : r === 'MEDIUM' ? 'bg-amber-400' : r === 'LOW' ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600';
 
 const initials = (name: string) =>
   (name || '?').split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
@@ -20,12 +17,17 @@ const initials = (name: string) =>
 export default function DoctorPrescriptionsPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
+  const [denied, setDenied] = useState<string | null>(null);
 
   useEffect(() => {
     apiClient
       .get('/doctor/my-patients/')
       .then((res) => setPatients(res.data))
-      .catch((err) => console.error('Failed to fetch patients', err))
+      .catch((err) => {
+        const reason = accessDeniedReason(err);
+        setDenied(reason);
+        if (!reason) console.error('Failed to fetch patients', err);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -35,6 +37,7 @@ export default function DoctorPrescriptionsPage() {
         <p className="font-mono text-xs uppercase tracking-[0.14em] text-gray-500">Doctor portal</p>
         <h1 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tightest text-gray-900 dark:text-white">Prescriptions</h1>
         <p className="mt-2 text-gray-500 dark:text-gray-400">Manage and issue prescriptions for your patients.</p>
+        {denied && <DoctorAccessNotice reason={denied} />}
       </header>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-6 items-start">
@@ -74,7 +77,7 @@ export default function DoctorPrescriptionsPage() {
           ) : patients.length === 0 ? (
             <div className="px-6 pb-6">
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                When a patient shares their QR code with you and you scan it, their record will appear here.
+                {denied ? 'Your patients will appear here once your account is verified.' : 'When a patient shares their QR code with you and you scan it, their record will appear here.'}
               </p>
               <Link href="/en/doctor/scan-qr" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">
                 <ScanLine size={16} /> Scan Patient QR
@@ -83,17 +86,13 @@ export default function DoctorPrescriptionsPage() {
           ) : (
             <ul className="divide-y divide-gray-100 border-t border-gray-100 dark:divide-white/5 dark:border-white/5">
               {patients.map((p) => (
-                <li key={p.share_token || p.patient_name}>
-                  <Link href={p.share_token ? `/en/shared-record/${p.share_token}` : '/en/doctor/patients'} className="group flex items-center gap-3 px-6 py-4 transition-colors hover:bg-gray-50 dark:hover:bg-white/[0.03]">
+                <li key={p.email}>
+                  <Link href="/en/doctor/patients" className="group flex items-center gap-3 px-6 py-4 transition-colors hover:bg-gray-50 dark:hover:bg-white/[0.03]">
                     <span className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
                       {initials(p.patient_name)}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span translate="no" className="notranslate block truncate font-medium text-gray-900 dark:text-white">{p.patient_name}</span>
-                      <span className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                        <span className={`h-1.5 w-1.5 rounded-full ${riskDot(p.risk_level)}`} />
-                        {p.risk_level ? `${p.risk_level.charAt(0)}${p.risk_level.slice(1).toLowerCase()} risk` : 'No readings yet'}
-                      </span>
                     </span>
                     <ArrowRight size={16} className="text-gray-300 transition-all group-hover:translate-x-1 group-hover:text-primary dark:text-gray-600" />
                   </Link>

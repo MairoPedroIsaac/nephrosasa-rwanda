@@ -17,8 +17,9 @@ This is a standalone, lightweight load/latency test for the NephroSasa Rwanda DR
    ```bash
    pip install -r requirements-loadtest.txt
    ```
-3. Update the credentials in `load_test.py`:
-   Open `load_test.py` and replace `EMAIL` and `PASSWORD` with the credentials of an existing test patient account that exists on your local database/Supabase instance.
+3. In `backend/.env`, set `LOAD_TEST_EMAIL` and `LOAD_TEST_PASSWORD` to a patient account in your local database. Never write a login in the code.
+
+The test saves invented readings, so it refuses to run unless both the server and the database are on this computer.
 
 ## Running the Test
 

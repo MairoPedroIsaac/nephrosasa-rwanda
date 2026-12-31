@@ -43,9 +43,9 @@ class DoctorProfileSerializer(serializers.ModelSerializer):
 class VitalLogSerializer(serializers.ModelSerializer):
     """
     Validates and serializes the VitalLog model for patient health readings. 
-    AI risk scores and calculation timestamps are strictly read-only.
+    The AI risk score is not included until a clinician has reviewed the model.
     """
     class Meta:
         model = VitalLog
-        fields = '__all__'
-        read_only_fields = ('ai_risk_score', 'confidence_percentage', 'recorded_at')
+        exclude = ('ai_risk_score', 'confidence_percentage')
+        read_only_fields = ('recorded_at',)

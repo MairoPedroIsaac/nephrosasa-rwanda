@@ -118,7 +118,7 @@ export default function LogVitalsPage() {
           </div>
           <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">Readings Saved!</h2>
           <p className="text-xl text-gray-600 dark:text-gray-400">
-            Your AI Kidney Risk Score has been updated. Redirecting you to your dashboard...
+            Your readings are in your health history. Redirecting you to your dashboard...
           </p>
         </Card>
       ) : (
@@ -131,7 +131,7 @@ export default function LogVitalsPage() {
               Log Your Daily Vitals
             </h1>
             <p className="text-lg text-gray-600 dark:text-gray-400">
-              Enter your readings to update your predictive health model.
+              Enter your readings to keep your health history up to date.
             </p>
           </div>
 

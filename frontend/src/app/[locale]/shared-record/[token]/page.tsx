@@ -4,6 +4,9 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { ShieldAlert, CheckCircle, Activity, HeartPulse, Droplet, User, MapPin } from 'lucide-react';
 import Card from '@/components/ui/Card';
+import SharingPaused from '@/components/shared/SharingPaused';
+import { API_URL } from '@/lib/api';
+import { BLOOD_SUGAR_UNIT, isBloodSugarHigh } from '@/lib/vitals';
 
 export default function SharedRecordPage() {
   const params = useParams();
@@ -11,6 +14,7 @@ export default function SharedRecordPage() {
   const [loading, setLoading] = useState(true);
   const [recordData, setRecordData] = useState<any>(null);
   const [error, setError] = useState(false);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     fetchSharedRecord();
@@ -18,9 +22,16 @@ export default function SharedRecordPage() {
 
   const fetchSharedRecord = async () => {
     try {
-      const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
-      const response = await fetch(`${baseUrl}/shared-record/${token}/`);
+      const response = await fetch(`${API_URL.replace(/\/$/, '')}/shared-record/${encodeURIComponent(token)}/`);
       
+      if (response.status === 503) {
+        const body = await response.json().catch(() => null);
+        if (body?.code === 'sharing_paused') {
+          setPaused(true);
+          return;
+        }
+      }
+
       if (!response.ok) {
         throw new Error('Record not found');
       }
@@ -38,6 +49,14 @@ export default function SharedRecordPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+      </div>
+    );
+  }
+
+  if (paused) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-ink">
+        <SharingPaused message="Links to patient records are switched off while we make them safer. Please ask the patient to show you their readings in person." />
       </div>
     );
   }
@@ -60,8 +79,6 @@ export default function SharedRecordPage() {
 
   const {
     patient_name,
-    diagnosis_type,
-    latest_risk_score,
     recent_vitals,
     total_entries,
     generated_at
@@ -96,14 +113,14 @@ export default function SharedRecordPage() {
         <div className="bg-green-50 border border-green-200 dark:bg-green-900/20 dark:border-green-800 rounded-xl p-4 mb-8 flex items-start sm:items-center gap-4">
           <CheckCircle className="text-green-500 shrink-0 w-6 h-6 mt-0.5 sm:mt-0" />
           <div>
-            <h3 className="font-bold text-green-800 dark:text-green-400">Verified Patient Health Record - Read Only</h3>
-            <p className="text-sm text-green-700 dark:text-green-500">This record was shared by the patient and cannot be modified.</p>
+            <h3 className="font-bold text-green-800 dark:text-green-400">Self-reported readings, read only</h3>
+            <p className="text-sm text-green-700 dark:text-green-500">The patient entered these readings. They have not been checked by a clinician.</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="mb-8">
           {/* Patient Info Card */}
-          <Card className="md:col-span-2 shadow-sm border border-gray-200 dark:border-gray-700">
+          <Card className="shadow-sm border border-gray-200 dark:border-gray-700">
             <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
               <User size={20} className="text-primary" />
               Patient Information
@@ -114,36 +131,12 @@ export default function SharedRecordPage() {
                 <p className="font-semibold text-gray-900 dark:text-white">{patient_name}</p>
               </div>
               <div className="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg">
-                <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">Diagnosis</p>
-                <p className="font-semibold text-gray-900 dark:text-white">{diagnosis_type}</p>
-              </div>
-              <div className="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg col-span-2 sm:col-span-1">
                 <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">Total Vitals Logged</p>
                 <p className="font-semibold text-gray-900 dark:text-white">{total_entries} entries</p>
               </div>
             </div>
           </Card>
 
-          {/* Risk Score Card */}
-          <Card className="shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col justify-center items-center text-center">
-            <h3 className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-4">Latest Risk Score</h3>
-            
-            {latest_risk_score ? (
-              <>
-                <div className={`w-24 h-24 rounded-full border-4 flex items-center justify-center mb-4 ${latest_risk_score.risk_level === 'HIGH' ? 'border-red-500 bg-red-50 dark:bg-red-900/20 text-red-600' : latest_risk_score.risk_level === 'LOW' ? 'border-teal-500 bg-teal-50 dark:bg-teal-900/20 text-teal-600' : 'border-amber-500 bg-amber-50 dark:bg-amber-900/20 text-amber-600'}`}>
-                  <span className="text-xl font-bold">{latest_risk_score.risk_level}</span>
-                </div>
-                <p className="text-gray-600 dark:text-gray-300 font-medium text-lg">
-                  {latest_risk_score.confidence}% Confidence
-                </p>
-                <p className="text-xs text-gray-500 mt-2">
-                  As of {new Date(latest_risk_score.scored_at).toLocaleDateString()}
-                </p>
-              </>
-            ) : (
-              <p className="text-gray-500">No risk score available</p>
-            )}
-          </Card>
         </div>
 
         {/* Clinical Consultation Placeholder */}
@@ -229,11 +222,11 @@ export default function SharedRecordPage() {
                         </td>
                         <td className="p-4">
                           <div className="flex items-center gap-2">
-                            <Droplet size={16} className={vital.blood_sugar > 140 ? 'text-amber-500' : 'text-accent'} />
-                            <span className={`font-semibold ${vital.blood_sugar > 140 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-900 dark:text-white'}`}>
+                            <Droplet size={16} className={isBloodSugarHigh(vital.blood_sugar) ? 'text-amber-500' : 'text-accent'} />
+                            <span className={`font-semibold ${isBloodSugarHigh(vital.blood_sugar) ? 'text-amber-600 dark:text-amber-400' : 'text-gray-900 dark:text-white'}`}>
                               {vital.blood_sugar}
                             </span>
-                            <span className="text-xs text-gray-500">mg/dL</span>
+                            <span className="text-xs text-gray-500">{BLOOD_SUGAR_UNIT}</span>
                           </div>
                         </td>
                         <td className="p-4">
@@ -280,7 +273,7 @@ export default function SharedRecordPage() {
           Powered by NephroSasa Rwanda - Monitor Your Kidneys. Before It's Too Late.
         </p>
         <p className="text-xs text-gray-500 dark:text-gray-400 max-w-2xl mx-auto">
-          This is an AI-generated risk assessment and does not constitute a clinical diagnosis. Always consult a qualified healthcare provider for medical advice.
+          These are self-reported readings, not a clinical diagnosis. Always consult a qualified healthcare provider for medical advice.
         </p>
       </footer>
     </div>

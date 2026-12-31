@@ -3,14 +3,43 @@ import httpx
 import time
 import statistics
 import logging
+import os
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
 BASE_URL = "http://127.0.0.1:8000/api"
 LOGIN_URL = f"{BASE_URL}/auth/login/"
 VITALS_URL = f"{BASE_URL}/vitals/log/"
-EMAIL = "profitheist2@gmail.com"
-PASSWORD = "CREATIVE2000"
+BACKEND_DIR = Path(__file__).resolve().parent.parent / "backend"
+
+sys.path.insert(0, str(BACKEND_DIR))
+from config.database_guard import LOCAL_HOSTS, is_local_database
+
+
+def read_env_file(path):
+    """Read KEY=value lines from an env file. Returns an empty dict if there is none."""
+    values = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.removeprefix("export ").split("=", 1)
+                values[key.strip()] = value.strip().strip("\"'")
+    return values
+
+
+def check_safe_to_run(base_url, settings):
+    """This test saves invented readings, so it may only ever reach a local server and database."""
+    if (urlsplit(base_url).hostname or "") not in LOCAL_HOSTS:
+        raise SystemExit("Refusing to run: the load test only works against a server on this computer.")
+    database_url = settings.get("DATABASE_URL") or "sqlite:///db.sqlite3"
+    if not is_local_database(database_url):
+        raise SystemExit("Refusing to run: DATABASE_URL points to a remote database. Use a local one, see backend/.env.example.")
+    if not settings.get("LOAD_TEST_EMAIL") or not settings.get("LOAD_TEST_PASSWORD"):
+        raise SystemExit("Set LOAD_TEST_EMAIL and LOAD_TEST_PASSWORD in backend/.env to a local test patient.")
 
 SAMPLE_PAYLOAD = {
     "systolic_bp": 120,
@@ -22,9 +51,9 @@ SAMPLE_PAYLOAD = {
     "bun": 15.0
 }
 
-async def get_auth_token():
+async def get_auth_token(settings):
     async with httpx.AsyncClient() as client:
-        response = await client.post(LOGIN_URL, json={"email": EMAIL, "password": PASSWORD})
+        response = await client.post(LOGIN_URL, json={"email": settings["LOAD_TEST_EMAIL"], "password": settings["LOAD_TEST_PASSWORD"]})
         if response.status_code == 200:
             return response.json().get("access")
         else:
@@ -48,9 +77,11 @@ async def run_batch(token, num_requests):
     return results, batch_end_time - batch_start_time
 
 async def main():
+    settings = {**read_env_file(BACKEND_DIR / ".env"), **os.environ}
+    check_safe_to_run(BASE_URL, settings)
     try:
         logging.info("Obtaining JWT token...")
-        token = await get_auth_token()
+        token = await get_auth_token(settings)
         logging.info("Token obtained successfully.")
     except Exception as e:
         logging.error(f"Exiting due to authentication error: {e}")

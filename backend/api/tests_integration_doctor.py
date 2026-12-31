@@ -1,3 +1,6 @@
+import secrets
+
+from django.test import override_settings
 from rest_framework.test import APITestCase
 from django.contrib.auth import get_user_model
 from api.models import DoctorProfile, PatientProfile, Consultation
@@ -5,6 +8,9 @@ from unittest.mock import patch
 from rest_framework_simplejwt.tokens import RefreshToken
 
 User = get_user_model()
+
+# A new random password for every test run
+PASSWORD = secrets.token_urlsafe(16)
 
 class DoctorIntegrationTests(APITestCase):
 
@@ -19,7 +25,7 @@ class DoctorIntegrationTests(APITestCase):
         self.doctor_user = User.objects.create_user(
             username='doctor1',
             email='doctor@example.com',
-            password='Password123!',
+            password=PASSWORD,
             user_type='DOCTOR',
             role='doctor',
             first_name='John',
@@ -37,7 +43,7 @@ class DoctorIntegrationTests(APITestCase):
         self.patient_user = User.objects.create_user(
             username='patient1',
             email='patient@example.com',
-            password='Password123!',
+            password=PASSWORD,
             user_type='PATIENT',
             role='patient',
             first_name='Jane',
@@ -59,7 +65,7 @@ class DoctorIntegrationTests(APITestCase):
         
         data = {
             'email': 'newdoc@example.com',
-            'password': 'Password123!',
+            'password': PASSWORD,
             'first_name': 'New',
             'last_name': 'Doc',
             'full_name': 'New Doc',
@@ -84,6 +90,7 @@ class DoctorIntegrationTests(APITestCase):
         response = self.client.get(self.dashboard_url)
         self.assertEqual(response.status_code, 401)
 
+    @override_settings(RECORD_SHARING_ENABLED=True)
     def test_qr_scan_valid_token_returns_patient_data(self):
         # Generate token as patient
         self.authenticate_as_patient()
@@ -100,6 +107,7 @@ class DoctorIntegrationTests(APITestCase):
         # Validate patient info in response
         self.assertEqual(scan_response.data['patient_name'], 'Jane Smith')
 
+    @override_settings(RECORD_SHARING_ENABLED=True)
     def test_qr_scan_invalid_token_fails(self):
         self.authenticate_as_doctor()
         scan_url = '/api/shared-record/fake-invalid-token-123/'

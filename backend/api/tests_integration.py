@@ -1,8 +1,13 @@
+import secrets
+
 from rest_framework.test import APITestCase
 from django.contrib.auth import get_user_model
 from unittest.mock import patch
 
 User = get_user_model()
+
+# A new random password for every test run
+PASSWORD = secrets.token_urlsafe(16)
 
 class AuthIntegrationTests(APITestCase):
 
@@ -19,7 +24,7 @@ class AuthIntegrationTests(APITestCase):
             'email': 'newpatient@example.com',
             'first_name': 'John',
             'last_name': 'Doe',
-            'password': 'SecurePassword123!',
+            'password': PASSWORD,
             'user_type': 'PATIENT',
             'role': 'patient'
         }
@@ -47,7 +52,7 @@ class AuthIntegrationTests(APITestCase):
             'email': 'duplicate@example.com',
             'first_name': 'Jane',
             'last_name': 'Doe',
-            'password': 'Password123!',
+            'password': PASSWORD,
             'user_type': 'PATIENT',
             'role': 'patient'
         }
@@ -78,12 +83,12 @@ class AuthIntegrationTests(APITestCase):
         User.objects.create_user(
             username='loginuser',
             email='login@example.com',
-            password='SecurePassword123!'
+            password=PASSWORD
         )
         
         data = {
             'email': 'login@example.com',
-            'password': 'SecurePassword123!'
+            'password': PASSWORD
         }
         
         response = self.client.post(self.login_url, data)
@@ -96,12 +101,12 @@ class AuthIntegrationTests(APITestCase):
         User.objects.create_user(
             username='loginuser2',
             email='wrongpass@example.com',
-            password='SecurePassword123!'
+            password=PASSWORD
         )
         
         data = {
             'email': 'wrongpass@example.com',
-            'password': 'InvalidPassword999!'
+            'password': PASSWORD + 'x'
         }
         
         response = self.client.post(self.login_url, data)

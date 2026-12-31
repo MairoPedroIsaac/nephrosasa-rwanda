@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Clock, TrendingUp, Filter, Download, CheckCircle } from 'lucide-react';
+import { Clock, TrendingUp, Download, CheckCircle } from 'lucide-react';
 import apiClient from '@/lib/api';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
@@ -13,8 +13,6 @@ interface VitalsRecord {
   systolic_bp: number;
   diastolic_bp: number;
   blood_sugar: number;
-  ai_risk_score: string;
-  confidence_percentage: number;
   hba1c?: number | null;
   creatinine?: number | null;
   bun?: number | null;
@@ -27,7 +25,6 @@ interface VitalsRecord {
 export default function HealthHistoryPage() {
   const [records, setRecords] = useState<VitalsRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [riskFilter, setRiskFilter] = useState('ALL');
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState(false);
 
@@ -45,28 +42,17 @@ export default function HealthHistoryPage() {
     fetchHistory();
   }, []);
 
-  const getRiskColor = (score: string) => {
-    if (score === 'HIGH') return 'text-red-600 bg-red-100 border-red-200 dark:bg-red-900/30 dark:border-red-800 dark:text-red-400';
-    if (score === 'MEDIUM') return 'text-amber-600 bg-amber-100 border-amber-200 dark:bg-amber-900/30 dark:border-amber-800 dark:text-amber-400';
-    return 'text-teal-600 bg-teal-100 border-teal-200 dark:bg-teal-900/30 dark:border-teal-800 dark:text-teal-400';
-  };
-
-  const filteredRecords = records.filter(record => {
-    if (riskFilter !== 'ALL' && record.ai_risk_score !== riskFilter) return false;
-    return true;
-  });
-
   const handleExportCSV = () => {
-    if (filteredRecords.length === 0) return;
+    if (records.length === 0) return;
     
     setIsExporting(true);
     setExportSuccess(false);
     
     setTimeout(() => {
-      const headers = ['Date', 'Systolic BP (mmHg)', 'Diastolic BP (mmHg)', 'Blood Sugar (mmol/L)', 'AI Risk Score', 'Confidence %', 'Mode', 'HbA1c (%)', 'Creatinine (mg/dL)', 'BUN (mg/dL)', 'eGFR (mL/min)', 'Sodium (mEq/L)', 'Potassium (mEq/L)', 'Hemoglobin (g/dL)'];
+      const headers = ['Date', 'Systolic BP (mmHg)', 'Diastolic BP (mmHg)', 'Blood Sugar (mmol/L)', 'Mode', 'HbA1c (%)', 'Creatinine (mg/dL)', 'BUN (mg/dL)', 'eGFR (mL/min)', 'Sodium (mEq/L)', 'Potassium (mEq/L)', 'Hemoglobin (g/dL)'];
       const csvRows = [headers.join(',')];
       
-      filteredRecords.forEach(record => {
+      records.forEach(record => {
         const date = new Date(record.recorded_at).toLocaleDateString('en-RW', {
           year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
         }).replace(/,/g, '');
@@ -81,7 +67,7 @@ export default function HealthHistoryPage() {
         const potassium = isClinic && record.potassium != null ? record.potassium : '';
         const hemoglobin = isClinic && record.hemoglobin != null ? record.hemoglobin : '';
 
-        csvRows.push(`${date},${record.systolic_bp},${record.diastolic_bp},${record.blood_sugar},${record.ai_risk_score},${record.confidence_percentage},${mode},${hba1c},${creatinine},${bun},${gfr},${sodium},${potassium},${hemoglobin}`);
+        csvRows.push(`${date},${record.systolic_bp},${record.diastolic_bp},${record.blood_sugar},${mode},${hba1c},${creatinine},${bun},${gfr},${sodium},${potassium},${hemoglobin}`);
       });
       
       const csvString = csvRows.join('\n');
@@ -117,20 +103,10 @@ export default function HealthHistoryPage() {
             Health History
           </h1>
           <p className="text-gray-600 dark:text-gray-400 mt-2">
-            View and download your complete vitals log and AI risk trends.
+            View and download your complete vitals log.
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <select 
-            value={riskFilter}
-            onChange={(e) => setRiskFilter(e.target.value)}
-            className="bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm rounded-lg focus:ring-primary focus:border-primary block p-2.5"
-          >
-            <option value="ALL">All Risks</option>
-            <option value="LOW">Low Risk</option>
-            <option value="MEDIUM">Medium Risk</option>
-            <option value="HIGH">High Risk</option>
-          </select>
           <Button variant="primary" onClick={handleExportCSV} disabled={isExporting}>
             {isExporting ? (
               <span className="flex items-center gap-2">
@@ -173,11 +149,10 @@ export default function HealthHistoryPage() {
                   <th className="py-4 px-6 font-semibold text-gray-700 dark:text-gray-300">Blood Pressure</th>
                   <th className="py-4 px-6 font-semibold text-gray-700 dark:text-gray-300">Blood Sugar</th>
                   <th className="py-4 px-6 font-semibold text-gray-700 dark:text-gray-300">Mode</th>
-                  <th className="py-4 px-6 font-semibold text-gray-700 dark:text-gray-300">AI Risk Score</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                {filteredRecords.map((record) => {
+                {records.map((record) => {
                   const isClinic = record.hba1c != null || record.creatinine != null || record.bun != null || record.gfr != null || record.sodium != null || record.potassium != null || record.hemoglobin != null;
                   return (
                     <React.Fragment key={record.id}>
@@ -210,15 +185,10 @@ export default function HealthHistoryPage() {
                             {isClinic ? 'Clinic' : 'Home'}
                           </span>
                         </td>
-                        <td className="py-4 px-6">
-                          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${getRiskColor(record.ai_risk_score)}`}>
-                            {record.ai_risk_score} RISK
-                          </span>
-                        </td>
                       </tr>
                       {isClinic && (
                         <tr className="bg-gray-50 dark:bg-gray-800/30 border-b border-gray-100 dark:border-gray-700">
-                          <td colSpan={5} className="p-0">
+                          <td colSpan={4} className="p-0">
                             <Collapsible 
                               title={<span className="text-xs font-semibold text-gray-600 dark:text-gray-400">View Clinic Labs</span>} 
                               className="border-none rounded-none"
@@ -246,7 +216,7 @@ export default function HealthHistoryPage() {
 
           {/* Mobile Cards */}
           <div className="md:hidden divide-y divide-gray-100 dark:divide-gray-800">
-            {filteredRecords.map((record) => {
+            {records.map((record) => {
               const isClinic = record.hba1c != null || record.creatinine != null || record.bun != null || record.gfr != null || record.sodium != null || record.potassium != null || record.hemoglobin != null;
               return (
               <div key={record.id} className="p-4 space-y-4">
@@ -262,9 +232,6 @@ export default function HealthHistoryPage() {
                   <div className="flex gap-2">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${isClinic ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300' : 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300'}`}>
                       {isClinic ? 'Clinic' : 'Home'}
-                    </span>
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border ${getRiskColor(record.ai_risk_score)}`}>
-                      {record.ai_risk_score}
                     </span>
                   </div>
                 </div>

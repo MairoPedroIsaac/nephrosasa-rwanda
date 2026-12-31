@@ -12,6 +12,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 from .models import PatientProfile, VitalLog, DoctorProfile, HealthRecordShare, Consultation, DoctorPatient
+from .permissions import IsVerifiedDoctor
 from .serializers import UserSerializer, PatientProfileSerializer, VitalLogSerializer, DoctorProfileSerializer
 from django.db import transaction
 from django.contrib.auth import get_user_model, authenticate
@@ -39,6 +40,12 @@ def get_risk_label(probability):
         return "MEDIUM", probability
     else:
         return "HIGH", probability
+
+def sharing_paused_response():
+    return Response(
+        {'error': 'Record sharing is paused while we make it safer.', 'code': 'sharing_paused'},
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
 
 class RegisterPatientView(views.APIView):
     """
@@ -90,7 +97,7 @@ class RegisterPatientView(views.APIView):
                     Your patient account has been successfully created. We are honored to be part of your health journey.
                 </p>
                 <p style="font-size: 16px; line-height: 1.5;">
-                    With NephroSasa, you can securely access your personal health records, track your vital signs, and receive AI-driven risk assessments to help manage your kidney health proactively.
+                    With NephroSasa, you can securely access your personal health records, and track your vital signs to help manage your kidney health proactively.
                 </p>
                 <p style="font-size: 16px; line-height: 1.5;">
                     To get started, please log in to your dashboard and log your first set of vital readings.
@@ -181,15 +188,15 @@ class LoginView(views.APIView):
 
 class LogVitalsView(views.APIView):
     """
-    Handles the submission and AI risk assessment of patient vitals.
+    Handles the submission of patient vitals.
     """
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
         """
-        Records patient vitals and invokes the ML model for risk scoring.
+        Records patient vitals. The ML model still runs, but its score is not shown to anyone.
         Expected input: Vitals payload (systolic_bp, blood_sugar, etc.).
-        Returns: The saved vital log object including the computed AI risk score.
+        Returns: The saved vital log object, without the risk score.
         """
         try:
             patient = request.user.patient_profile
@@ -244,7 +251,6 @@ class LogVitalsView(views.APIView):
                 </div>
                 <h3 style="color: #2563eb; border-bottom: 1px solid #e0e0e0; padding-bottom: 10px;">Vitals Recorded</h3>
                 <p>Your blood pressure and sugar levels have been recorded.</p>
-                <p>Current AI Risk Assessment: <strong>{vital_log.ai_risk_score}</strong></p>
             </div>
             """
                 payload = {
@@ -476,13 +482,13 @@ class DoctorDashboardView(views.APIView):
             "specialty": profile.specialty,
             "phone_number": profile.phone_number,
             "is_verified": profile.is_verified,
-            "total_patients": DoctorPatient.objects.filter(doctor=profile).count(),
+            "total_patients": DoctorPatient.objects.filter(doctor=profile).count() if profile.is_verified else 0,
             "recent_alerts": [],
             "upcoming_consultations_today": Consultation.objects.filter(
                 doctor=profile,
                 scheduled_date=timezone.localdate(),
                 status__iexact='confirmed'
-            ).count()
+            ).count() if profile.is_verified else 0
         })
 
 class GenerateShareTokenView(views.APIView):
@@ -499,6 +505,8 @@ class GenerateShareTokenView(views.APIView):
         """
         if request.user.role != 'patient':
             return Response({'error': 'Only patients can generate share tokens'}, status=status.HTTP_403_FORBIDDEN)
+        if not settings.RECORD_SHARING_ENABLED:
+            return sharing_paused_response()
         
         # Deactivate existing tokens
         HealthRecordShare.objects.filter(patient=request.user, is_active=True).update(is_active=False)
@@ -527,6 +535,8 @@ class GetShareTokenView(views.APIView):
         """
         if request.user.role != 'patient':
             return Response({'error': 'Only patients can access share tokens'}, status=status.HTTP_403_FORBIDDEN)
+        if not settings.RECORD_SHARING_ENABLED:
+            return sharing_paused_response()
         
         active_share = HealthRecordShare.objects.filter(patient=request.user, is_active=True).first()
         if active_share:
@@ -547,8 +557,12 @@ class SharedRecordView(views.APIView):
         """
         Validates the token and retrieves a summary of the patient's vitals.
         Expected input: 'token' from the URL parameter.
-        Returns: Patient details, recent vitals, and the latest AI risk score.
+        Returns: The patient's name and recent self-reported vitals.
         """
+        # Checked before the token, so a paused link reveals nothing about itself
+        if not settings.RECORD_SHARING_ENABLED:
+            return sharing_paused_response()
+
         try:
             share = HealthRecordShare.objects.get(token=token, is_active=True)
         except HealthRecordShare.DoesNotExist:
@@ -579,20 +593,11 @@ class SharedRecordView(views.APIView):
                 "hemoglobin": float(v.hemoglobin) if v.hemoglobin is not None else None,
             })
             
-        latest_vital = vitals.first()
-        latest_risk_score = None
-        if latest_vital and latest_vital.ai_risk_score:
-            latest_risk_score = {
-                "risk_level": latest_vital.ai_risk_score,
-                "confidence": latest_vital.confidence_percentage,
-                "scored_at": latest_vital.recorded_at
-            }
-            
         return Response({
             "patient_name": f"{patient.first_name} {patient.last_name}",
-            "diagnosis_type": "Hypertension",
-            "latest_risk_score": latest_risk_score,
             "recent_vitals": recent_vitals,
+            "blood_sugar_unit": "mmol/L",
+            "self_reported": True,
             "total_entries": vitals.count(),
             "generated_at": share.created_at
         })
@@ -646,8 +651,8 @@ class BookConsultationView(views.APIView):
         notes = request.data.get('notes', '')
         
         try:
-            doctor = DoctorProfile.objects.get(id=doctor_id)
-        except DoctorProfile.DoesNotExist:
+            doctor = DoctorProfile.objects.get(id=doctor_id, is_verified=True)
+        except (DoctorProfile.DoesNotExist, ValueError, TypeError):
             return Response({"error": "Doctor not found"}, status=status.HTTP_404_NOT_FOUND)
             
         consultation = Consultation.objects.create(
@@ -699,7 +704,7 @@ class AddPatientView(views.APIView):
     """
     Allows a doctor to add a patient to their roster using a share token.
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsVerifiedDoctor]
 
     def post(self, request):
         """
@@ -709,6 +714,9 @@ class AddPatientView(views.APIView):
         """
         if request.user.role != 'doctor':
             return Response({'error': 'Only doctors can add patients'}, status=status.HTTP_403_FORBIDDEN)
+
+        if not settings.RECORD_SHARING_ENABLED:
+            return sharing_paused_response()
 
         token = request.data.get('token')
         if not token:
@@ -740,11 +748,11 @@ class MyPatientsView(views.APIView):
     """
     Retrieves the list of patients currently linked to the doctor.
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsVerifiedDoctor]
 
     def get(self, request):
         """
-        Fetches patient details and their latest AI risk scores for the doctor.
+        Fetches the patients linked to the doctor.
         Expected input: None (uses request.user context).
         Returns: A list of linked patient summaries.
         """
@@ -760,22 +768,10 @@ class MyPatientsView(views.APIView):
         data = []
         for dp in doctor_patients:
             patient = dp.patient
-            try:
-                profile = patient.patient_profile
-                vitals = VitalLog.objects.filter(patient=profile).order_by('-recorded_at').first()
-                risk_level = vitals.ai_risk_score if vitals else None
-            except PatientProfile.DoesNotExist:
-                risk_level = None
-
-            active_share = HealthRecordShare.objects.filter(patient=patient, is_active=True).first()
-            share_token = active_share.token if active_share else dp.share_token
-
             data.append({
                 'patient_name': patient.get_full_name(),
                 'email': patient.email,
-                'risk_level': risk_level,
-                'added_at': dp.added_at,
-                'share_token': share_token
+                'added_at': dp.added_at
             })
 
         return Response(data)
@@ -784,7 +780,7 @@ class DoctorScheduleView(views.APIView):
     """
     Retrieves the doctor's upcoming and past consultations.
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsVerifiedDoctor]
 
     def get(self, request):
         """
@@ -822,7 +818,7 @@ class UpdateConsultationView(views.APIView):
     """
     Allows doctors to update the status or link for a specific consultation.
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsVerifiedDoctor]
 
     def patch(self, request, consultation_id):
         """

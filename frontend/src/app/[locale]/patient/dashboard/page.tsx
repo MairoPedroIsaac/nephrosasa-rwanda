@@ -7,21 +7,20 @@ import {
   Info,
   QrCode,
   CreditCard,
-  AlertCircle,
   ArrowRight,
   ArrowUpRight,
   HeartPulse,
   Stethoscope,
   Plus,
-  ChevronDown,
 } from 'lucide-react';
 import { getCurrentUser, isAuthenticated } from '@/lib/auth';
 import apiClient from '@/lib/api';
+import { BLOOD_SUGAR_UNIT, isBloodSugarHigh } from '@/lib/vitals';
 import TrendChart from '@/components/dashboard/TrendChart';
 
 /**
  * PATIENT DASHBOARD PAGE
- * Overview of the patient's readings, AI kidney risk score, and next steps
+ * Overview of the patient's readings and next steps
  */
 
 interface VitalsRecord {
@@ -30,15 +29,7 @@ interface VitalsRecord {
   systolic_bp: number;
   diastolic_bp: number;
   blood_sugar: number;
-  ai_risk_score: string;
-  confidence_percentage: number;
 }
-
-const riskTone = (risk?: string) => {
-  if (risk === 'HIGH') return { text: 'text-red-400', dot: 'bg-red-500', step: 3, label: 'High risk' };
-  if (risk === 'LOW') return { text: 'text-emerald-400', dot: 'bg-emerald-500', step: 1, label: 'Low risk' };
-  return { text: 'text-amber-400', dot: 'bg-amber-400', step: 2, label: 'Moderate risk' };
-};
 
 const bpTone = (s: number, d: number) => {
   if (s > 140 || d > 90) return { label: 'High', cls: 'text-red-600 dark:text-red-400', bar: 'bg-red-500' };
@@ -54,7 +45,6 @@ export default function PatientDashboard() {
   const [loading, setLoading] = useState(true);
   const [recentVitals, setRecentVitals] = useState<VitalsRecord[]>([]);
   const [isInfoExpanded, setIsInfoExpanded] = useState(false);
-  const [isActionOpen, setIsActionOpen] = useState(false);
 
   const fetchVitalsHistory = async () => {
     try {
@@ -92,7 +82,7 @@ export default function PatientDashboard() {
   }
 
   const latest = recentVitals[0];
-  const risk = riskTone(latest?.ai_risk_score);
+  const latestBp = latest && bpTone(latest.systolic_bp, latest.diastolic_bp);
   // Oldest first for the chart, last 8 readings
   const chartData = [...recentVitals].slice(0, 8).reverse();
   const isNew = user?.is_first_login || !user?.last_login;
@@ -120,15 +110,18 @@ export default function PatientDashboard() {
       </header>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Kidney risk panel */}
+        {/* Blood pressure panel */}
         <section className="xl:col-span-2 relative overflow-hidden rounded-3xl bg-ink text-white dark:ring-1 dark:ring-white/10">
           <div className="absolute inset-0 opacity-[0.06] [background-image:linear-gradient(rgba(255,255,255,.7)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.7)_1px,transparent_1px)] [background-size:40px_40px] [mask-image:radial-gradient(ellipse_at_top_right,black,transparent_70%)]" />
           <div className="relative p-6 sm:p-8">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p translate="no" className="notranslate font-mono text-[11px] uppercase tracking-[0.14em] text-white/50">AI Kidney Risk Assessment</p>
+                <p translate="no" className="notranslate font-mono text-[11px] uppercase tracking-[0.14em] text-white/50">Latest blood pressure</p>
                 {latest ? (
-                  <h2 className={`mt-2 sm:mt-3 font-display text-3xl sm:text-5xl font-extrabold tracking-tightest ${risk.text}`}>{risk.label}</h2>
+                  <h2 translate="no" className="notranslate mt-2 sm:mt-3 font-display text-4xl sm:text-6xl font-extrabold tracking-tightest tabular">
+                    {latest.systolic_bp}/{latest.diastolic_bp}
+                    <span className="ml-2 text-lg font-medium tracking-normal text-white/50">mmHg</span>
+                  </h2>
                 ) : (
                   <h2 className="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tightest">No data available yet</h2>
                 )}
@@ -147,16 +140,8 @@ export default function PatientDashboard() {
               <>
                 <div className="mt-5 sm:mt-6 grid grid-cols-1 sm:grid-cols-[220px_1fr] gap-5 sm:gap-10 items-end">
                   <div>
-                    <div className="flex gap-1.5">
-                      {[1, 2, 3].map((i) => (
-                        <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= risk.step ? risk.dot : 'bg-white/10'}`} />
-                      ))}
-                    </div>
-                    <div className="mt-2 flex justify-between font-mono text-[10px] uppercase tracking-wider text-white/40">
-                      <span>Low</span><span>Moderate</span><span>High</span>
-                    </div>
-                    <p className="mt-5 text-sm text-white/60">
-                      Model Confidence <span className="ml-1 font-mono text-white tabular">{latest.confidence_percentage}%</span>
+                    <p className="flex items-center gap-2 font-semibold">
+                      <span className={`h-2.5 w-2.5 rounded-full ${latestBp?.bar}`} /> {latestBp?.label}
                     </p>
                     <p className="mt-1 text-sm text-white/60">
                       Last reading <span className="ml-1 font-mono text-white">{fmtDate(latest.recorded_at, { day: 'numeric', month: 'short' })}</span>
@@ -181,35 +166,10 @@ export default function PatientDashboard() {
                   </div>
                 </div>
 
-                {latest.ai_risk_score !== 'LOW' && (
-                  <div className={`mt-6 rounded-2xl border ${latest.ai_risk_score === 'HIGH' ? 'border-red-400/30 bg-red-500/10' : 'border-amber-400/30 bg-amber-400/10'}`}>
-                    <button
-                      type="button"
-                      onClick={() => setIsActionOpen(!isActionOpen)}
-                      aria-expanded={isActionOpen}
-                      className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
-                    >
-                      <AlertCircle size={19} className={`flex-shrink-0 ${latest.ai_risk_score === 'HIGH' ? 'text-red-300' : 'text-amber-300'}`} />
-                      <span className="flex-1 font-semibold">Action Required</span>
-                      <span className="text-xs text-white/50">{isActionOpen ? 'Hide' : 'Show'}</span>
-                      <ChevronDown size={18} className={`text-white/60 transition-transform duration-300 ${isActionOpen ? 'rotate-180' : ''}`} />
-                    </button>
-                    {isActionOpen && (
-                      <div className="px-4 pb-4 pl-[46px] animate-fade-up" style={{ animationDuration: '.35s' }}>
-                        <p className="text-sm leading-relaxed text-white/70">
-                          Your recent readings indicate a higher risk for kidney function decline. Please maintain your prescribed medication and schedule a remote consultation with your nephrologist.
-                        </p>
-                        <Link href="/en/patient/consult" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:gap-2.5 transition-all">
-                          Consult Nephrologist <ArrowRight size={15} />
-                        </Link>
-                      </div>
-                    )}
-                  </div>
-                )}
               </>
             ) : (
               <div className="mt-4 max-w-md">
-                <p className="text-white/60">Log your first blood pressure and sugar reading to get your personalized AI risk assessment.</p>
+                <p className="text-white/60">Log your first blood pressure and sugar reading to start your health history.</p>
                 <Link href="/en/patient/log-vitals" className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-ink transition-transform hover:-translate-y-0.5">
                   <HeartPulse size={16} /> Log your first reading
                 </Link>
@@ -218,7 +178,7 @@ export default function PatientDashboard() {
 
             {isInfoExpanded && (
               <p className="mt-6 border-t border-white/10 pt-4 text-xs leading-relaxed text-white/50">
-                <span className="font-semibold text-white/70">Medical Disclaimer:</span> This AI-generated risk score is a screening tool based on the data you provided. It is NOT a clinical diagnosis. Always consult your registered healthcare provider before making any medical decisions.
+                <span className="font-semibold text-white/70">Medical Disclaimer:</span> These are the readings you entered. They are not a clinical diagnosis. Always consult your registered nephrologist or healthcare provider for medical advice.
               </p>
             )}
           </div>
@@ -237,7 +197,7 @@ export default function PatientDashboard() {
           </p>
           <p className="relative mt-1 font-mono text-lg tracking-[0.2em] text-white/80">NSR-{user?.id || '00000'}</p>
           <div className="relative mt-auto pt-8 flex items-center justify-between gap-3">
-            <p className="text-sm text-white/70 max-w-[12rem]">Show your QR code at any clinic so your doctor sees your history.</p>
+            <p className="text-sm text-white/70 max-w-[12rem]">Record sharing is paused while we make it safer.</p>
             <Link href="/en/patient/share-record" className="grid h-12 w-12 flex-shrink-0 place-items-center rounded-2xl bg-white text-ink transition-transform hover:scale-105" aria-label="Share Health Record">
               <QrCode size={22} />
             </Link>
@@ -251,7 +211,7 @@ export default function PatientDashboard() {
           <div className="grid grid-cols-1 sm:grid-cols-3 rounded-3xl border border-gray-200 bg-white dark:border-white/10 dark:bg-gray-900">
             {[
               { k: 'Blood Pressure', v: `${latest.systolic_bp}/${latest.diastolic_bp}`, u: 'mmHg', note: bpTone(latest.systolic_bp, latest.diastolic_bp) },
-              { k: 'Blood Sugar', v: `${latest.blood_sugar}`, u: 'mmol/L', note: latest.blood_sugar > 7 ? { label: 'Above target', cls: 'text-amber-600 dark:text-amber-400' } : { label: 'In range', cls: 'text-emerald-600 dark:text-emerald-400' } },
+              { k: 'Blood Sugar', v: `${latest.blood_sugar}`, u: BLOOD_SUGAR_UNIT, note: isBloodSugarHigh(latest.blood_sugar) ? { label: 'Above target', cls: 'text-amber-600 dark:text-amber-400' } : { label: 'In range', cls: 'text-emerald-600 dark:text-emerald-400' } },
               { k: 'Readings logged', v: `${recentVitals.length}`, u: 'total', note: { label: `Since ${fmtDate(recentVitals[recentVitals.length - 1].recorded_at, { month: 'short', year: 'numeric' })}`, cls: 'text-gray-500' } },
             ].map((m, i) => (
               <div key={m.k} className={`p-6 ${i > 0 ? 'border-t sm:border-t-0 sm:border-l border-gray-200 dark:border-white/10' : ''}`}>
@@ -309,7 +269,7 @@ export default function PatientDashboard() {
                           </div>
                         </td>
                         <td translate="no" className="notranslate px-6 py-4 font-mono text-gray-700 dark:text-gray-300 tabular">
-                          {record.blood_sugar} <span className="text-xs text-gray-400">mmol/L</span>
+                          {record.blood_sugar} <span className="text-xs text-gray-400">{BLOOD_SUGAR_UNIT}</span>
                         </td>
                       </tr>
                     );
@@ -325,7 +285,7 @@ export default function PatientDashboard() {
           <h2 className="px-4 pt-4 pb-2 font-display text-xl font-bold text-gray-900 dark:text-white">Quick Actions</h2>
           {[
             { href: '/en/patient/consult', icon: Stethoscope, title: 'Consult Nephrologist', sub: 'Book a remote session with a Kigali specialist' },
-            { href: '/en/patient/share-record', icon: QrCode, title: 'Share Health Record', sub: 'Give a doctor access with your QR code' },
+            { href: '/en/patient/share-record', icon: QrCode, title: 'Share Health Record', sub: 'Paused while we make it safer' },
             { href: '/en/patient/payments', icon: CreditCard, title: 'Mobile Money Payments', sub: 'MTN or Airtel Money, with receipts' },
           ].map((a) => (
             <Link key={a.href} href={a.href} className="group flex items-center gap-4 rounded-2xl p-4 transition-colors hover:bg-gray-50 dark:hover:bg-white/[0.04]">

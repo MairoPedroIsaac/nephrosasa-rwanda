@@ -188,27 +188,7 @@ source venv312/Scripts/activate
 pip install -r requirements.txt
 ```
 
-Create a `.env` file inside the `backend/` folder:
-
-```env
-SECRET_KEY=your-secret-key
-
-DEBUG=True
-
-ALLOWED_HOSTS=localhost,127.0.0.1
-
-DATABASE_URL=postgresql://user:password@host:port/dbname
-
-SUPABASE_URL=https://your-project.supabase.co
-
-FRONTEND_URL=http://localhost:3000
-
-SENDGRID_API_KEY=your-sendgrid-api-key
-
-JWT_ACCESS_TOKEN_LIFETIME=60
-
-JWT_REFRESH_TOKEN_LIFETIME=1440
-```
+Copy `backend/.env.example` to `backend/.env`. It uses a separate SQLite database on your computer. The backend refuses to start locally with a remote `DATABASE_URL`, so local work can never touch patient data. Production settings belong only in Render.
 
 Run migrations and start the server:
 
@@ -247,18 +227,16 @@ npm run dev
 
 ### 5. Local demo data (optional)
 
-To try the dashboards without touching the live database, run the backend on a local SQLite file and load the demo accounts:
+Choose a `DEMO_PASSWORD` in `backend/.env`, then load the demo accounts into your local database:
 
 ```bash
 cd backend
-# Windows (Git Bash) or Mac/Linux
-export DATABASE_URL=sqlite:///db.sqlite3
 python manage.py migrate
 python manage.py shell < scripts/seed_demo.py
 python manage.py runserver
 ```
 
-Demo logins (password `Demo@2026!`):
+Demo logins (password: the `DEMO_PASSWORD` you chose):
 
 * Patient: `patient@demo.nephrosasa.rw`
 * Doctor: `doctor@demo.nephrosasa.rw`

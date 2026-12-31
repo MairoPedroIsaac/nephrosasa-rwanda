@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Calendar as CalendarIcon, Clock, Video, MapPin, Check, Link as LinkIcon, ChevronDown } from 'lucide-react';
 import { isAuthenticated } from '@/lib/auth';
 import apiClient from '@/lib/api';
+import DoctorAccessNotice, { accessDeniedReason } from '@/components/shared/DoctorAccessNotice';
 
 interface Appointment {
   id: string;
@@ -240,6 +241,7 @@ export default function DoctorSchedulePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [schedule, setSchedule] = useState<Appointment[]>([]);
+  const [denied, setDenied] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -249,7 +251,11 @@ export default function DoctorSchedulePage() {
     apiClient
       .get('/doctor/schedule/')
       .then((res) => setSchedule(res.data))
-      .catch((err) => console.error('Failed to fetch schedule', err))
+      .catch((err) => {
+        const reason = accessDeniedReason(err);
+        setDenied(reason);
+        if (!reason) console.error('Failed to fetch schedule', err);
+      })
       .finally(() => setLoading(false));
   }, [router]);
 
@@ -326,7 +332,9 @@ export default function DoctorSchedulePage() {
           ))}
         </div>
 
-        {schedule.length === 0 ? (
+        {denied ? (
+          <DoctorAccessNotice reason={denied} />
+        ) : schedule.length === 0 ? (
           <div className="mt-8 rounded-3xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center dark:border-white/10 dark:bg-gray-900">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
               <CalendarIcon size={24} />

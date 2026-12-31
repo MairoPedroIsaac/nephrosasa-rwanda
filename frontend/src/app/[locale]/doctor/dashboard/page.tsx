@@ -143,7 +143,7 @@ export default function DoctorDashboard() {
               <div className="flex-1">
                 <p className="font-semibold">Access Patient Records</p>
                 <p className="mt-1 text-sm text-white/60">
-                  Scan a patient&apos;s NephroSasa QR code or enter their ID to view their full medical history and recent vitals.
+                  Opening patient records by QR code is paused while we make record sharing safer.
                 </p>
               </div>
               <Link href="/en/doctor/scan-qr" className="group inline-flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-ink transition-transform hover:-translate-y-0.5">
@@ -215,7 +215,7 @@ export default function DoctorDashboard() {
           <h2 className="px-4 pt-4 pb-2 font-display text-xl font-bold text-gray-900 dark:text-white">Quick Actions</h2>
           {[
             { href: '/en/doctor/prescriptions', icon: FileText, title: 'Write Prescription', sub: 'Issue and track prescriptions' },
-            { href: '/en/doctor/patients', icon: Users, title: 'My Patients', sub: 'Readings and risk for everyone you follow' },
+            { href: '/en/doctor/patients', icon: Users, title: 'My Patients', sub: 'Everyone who has shared with you' },
             { href: '/en/doctor/schedule', icon: Calendar, title: 'Schedule', sub: 'Today and upcoming consultations' },
           ].map((a) => (
             <Link key={a.href} href={a.href} className="group flex items-center gap-4 rounded-2xl p-4 transition-colors hover:bg-gray-50 dark:hover:bg-white/[0.04]">

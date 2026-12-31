@@ -4,9 +4,24 @@ import React, { useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { QrCode, ArrowRight, Info, Camera, X } from 'lucide-react';
 import apiClient from '@/lib/api';
+import { RECORD_SHARING_ENABLED } from '@/lib/features';
+import SharingPaused from '@/components/shared/SharingPaused';
 import { Html5Qrcode } from 'html5-qrcode';
 
 export default function DoctorScanQrPage() {
+  if (!RECORD_SHARING_ENABLED) {
+    return (
+      <SharingPaused
+        message="Patient QR codes and share links are switched off while we make them safer. Your patient list and schedule still work."
+        href="/en/doctor/schedule"
+        action="Open Schedule"
+      />
+    );
+  }
+  return <ScanQr />;
+}
+
+function ScanQr() {
   const router = useRouter();
   const pathname = usePathname();
   const locale = pathname.split('/')[1] || 'en';

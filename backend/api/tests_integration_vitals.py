@@ -1,3 +1,6 @@
+import secrets
+
+from django.test import override_settings
 from rest_framework.test import APITestCase
 from django.contrib.auth import get_user_model
 from api.models import PatientProfile, VitalLog
@@ -5,6 +8,9 @@ from unittest.mock import patch
 from rest_framework_simplejwt.tokens import RefreshToken
 
 User = get_user_model()
+
+# A new random password for every test run
+PASSWORD = secrets.token_urlsafe(16)
 
 class VitalsIntegrationTests(APITestCase):
 
@@ -17,7 +23,7 @@ class VitalsIntegrationTests(APITestCase):
         self.user = User.objects.create_user(
             username='vitalpatient',
             email='vitals@example.com',
-            password='Password123!',
+            password=PASSWORD,
             user_type='PATIENT',
             role='patient'
         )
@@ -115,6 +121,7 @@ class VitalsIntegrationTests(APITestCase):
         self.assertEqual(response.data[0]['systolic_bp'], 130)
         self.assertEqual(response.data[1]['systolic_bp'], 120)
 
+    @override_settings(RECORD_SHARING_ENABLED=True)
     def test_qr_code_generation_success(self):
         response = self.client.post(self.generate_token_url, format='json')
         self.assertEqual(response.status_code, 200)
