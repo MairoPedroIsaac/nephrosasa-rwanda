@@ -4,9 +4,11 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { HeartPulse, Droplet, CheckCircle, Home, Hospital } from 'lucide-react';
 import { getCurrentUser, isAuthenticated } from '@/lib/auth';
-import apiClient from '@/lib/api';
+import apiClient, { errorMessage } from '@/lib/api';
+import { clearDraft, loadDraft, saveDraft } from '@/lib/session';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
+import { t } from '@/lib/i18n';
 
 export default function LogVitalsPage() {
   const router = useRouter();
@@ -41,23 +43,18 @@ export default function LogVitalsPage() {
       return;
     }
     
-    const saved = localStorage.getItem('nephrosasa_vitals_form');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.vitalsForm) setVitalsForm(parsed.vitalsForm);
-        if (parsed.mode) setMode(parsed.mode);
-      } catch (e) {
-        console.error('Failed to parse saved vitals form', e);
-      }
+    const draft = loadDraft<{ vitalsForm: typeof vitalsForm; mode: typeof mode }>();
+    if (draft) {
+      setVitalsForm(draft.vitalsForm);
+      setMode(draft.mode);
     }
-    
+
     setLoading(false);
   }, [router]);
 
   useEffect(() => {
     if (loading || success) return;
-    localStorage.setItem('nephrosasa_vitals_form', JSON.stringify({ vitalsForm, mode }));
+    saveDraft({ vitalsForm, mode });
   }, [vitalsForm, mode, loading, success]);
 
   const handleVitalsSubmit = async (e: React.FormEvent) => {
@@ -65,7 +62,7 @@ export default function LogVitalsPage() {
     setIsSubmitting(true);
     setError('');
     try {
-      const payload: any = {
+      const payload: Record<string, string> = {
         systolic_bp: vitalsForm.systolicBP,
         diastolic_bp: vitalsForm.diastolicBP,
         blood_sugar: vitalsForm.bloodSugar
@@ -83,7 +80,7 @@ export default function LogVitalsPage() {
 
       await apiClient.post('/vitals/log/', payload);
       setSuccess(true);
-      localStorage.removeItem('nephrosasa_vitals_form');
+      clearDraft();
       setVitalsForm({ 
         systolicBP: '', diastolicBP: '', bloodSugar: '', 
         hba1c: '', creatinine: '', bun: '', gfr: '', 
@@ -92,10 +89,8 @@ export default function LogVitalsPage() {
       setTimeout(() => {
         router.push('/en/patient/dashboard');
       }, 2000);
-    } catch (err: any) {
-      console.error('Error logging vitals', err);
-      const errorMsg = err.response?.data?.error || err.response?.data?.detail || 'Failed to log vitals. Please try again.';
-      setError(errorMsg);
+    } catch (err) {
+      setError(errorMessage(err, t('We could not save your readings. Please try again.')));
     } finally {
       setIsSubmitting(false);
     }
@@ -116,9 +111,9 @@ export default function LogVitalsPage() {
           <div className="w-24 h-24 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mx-auto mb-6">
             <CheckCircle size={48} className="text-green-500" />
           </div>
-          <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">Readings Saved!</h2>
+          <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">{t('Readings Saved!')}</h2>
           <p className="text-xl text-gray-600 dark:text-gray-400">
-            Your readings are in your health history. Redirecting you to your dashboard...
+            {t('Your readings are in your health history. Redirecting you to your dashboard...')}
           </p>
         </Card>
       ) : (
@@ -128,10 +123,10 @@ export default function LogVitalsPage() {
               <HeartPulse className="text-primary" size={40} />
             </div>
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">
-              Log Your Daily Vitals
+              {t('Log Your Daily Vitals')}
             </h1>
             <p className="text-lg text-gray-600 dark:text-gray-400">
-              Enter your readings to keep your health history up to date.
+              {t('Enter your readings to keep your health history up to date.')}
             </p>
           </div>
 
@@ -164,7 +159,7 @@ export default function LogVitalsPage() {
                 }`}
               >
                 <Home size={18} />
-                Home Monitoring
+                {t('Home Monitoring')}
               </button>
               <button
                 type="button"
@@ -176,7 +171,7 @@ export default function LogVitalsPage() {
                 }`}
               >
                 <Hospital size={18} />
-                Clinic Visit
+                {t('Clinic Visit')}
               </button>
             </div>
           </div>
@@ -185,7 +180,7 @@ export default function LogVitalsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 <label htmlFor="systolicBP" className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-3">
-                  Systolic BP (mmHg)
+                  {t('Systolic BP (mmHg)')}
                 </label>
                 <input
                   id="systolicBP"
@@ -199,7 +194,7 @@ export default function LogVitalsPage() {
               </div>
               <div>
                 <label htmlFor="diastolicBP" className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-3">
-                  Diastolic BP (mmHg)
+                  {t('Diastolic BP (mmHg)')}
                 </label>
                 <input
                   id="diastolicBP"
@@ -216,7 +211,7 @@ export default function LogVitalsPage() {
             <div>
               <label htmlFor="bloodSugar" className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-3 flex items-center gap-2">
                 <Droplet size={20} className="text-red-500" />
-                Fasting Blood Sugar (mmol/L)
+                {t('Fasting Blood Sugar (mmol/L)')}
               </label>
               <input
                 id="bloodSugar"
@@ -232,13 +227,13 @@ export default function LogVitalsPage() {
 
             {mode === 'clinic' && (
               <div className="border-t border-gray-200 dark:border-gray-700 pt-8 mt-8">
-                <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">Clinic Lab Results (Optional)</h3>
+                <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">{t('Clinic Lab Results (Optional)')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
                     <label htmlFor="hba1c" className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-1">
                       HbA1c (%)
                     </label>
-                    <p className="text-xs text-gray-500 mb-2">Get this value from your clinic lab results</p>
+                    <p className="text-xs text-gray-500 mb-2">{t('Get this value from your clinic lab results')}</p>
                     <input
                       id="hba1c"
                       type="number"
@@ -251,9 +246,9 @@ export default function LogVitalsPage() {
                   </div>
                   <div>
                     <label htmlFor="creatinine" className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Serum Creatinine (mg/dL)
+                      {t('Serum Creatinine (mg/dL)')}
                     </label>
-                    <p className="text-xs text-gray-500 mb-2">Get this value from your clinic lab results</p>
+                    <p className="text-xs text-gray-500 mb-2">{t('Get this value from your clinic lab results')}</p>
                     <input
                       id="creatinine"
                       type="number"
@@ -268,7 +263,7 @@ export default function LogVitalsPage() {
                     <label htmlFor="bun" className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-1">
                       BUN (mg/dL)
                     </label>
-                    <p className="text-xs text-gray-500 mb-2">Get this value from your clinic lab results</p>
+                    <p className="text-xs text-gray-500 mb-2">{t('Get this value from your clinic lab results')}</p>
                     <input
                       id="bun"
                       type="number"
@@ -283,7 +278,7 @@ export default function LogVitalsPage() {
                     <label htmlFor="gfr" className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-1">
                       eGFR (mL/min)
                     </label>
-                    <p className="text-xs text-gray-500 mb-2">Get this value from your clinic lab results</p>
+                    <p className="text-xs text-gray-500 mb-2">{t('Get this value from your clinic lab results')}</p>
                     <input
                       id="gfr"
                       type="number"
@@ -296,9 +291,9 @@ export default function LogVitalsPage() {
                   </div>
                   <div>
                     <label htmlFor="sodium" className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Serum Sodium (mEq/L)
+                      {t('Serum Sodium (mEq/L)')}
                     </label>
-                    <p className="text-xs text-gray-500 mb-2">Get this value from your clinic lab results</p>
+                    <p className="text-xs text-gray-500 mb-2">{t('Get this value from your clinic lab results')}</p>
                     <input
                       id="sodium"
                       type="number"
@@ -311,9 +306,9 @@ export default function LogVitalsPage() {
                   </div>
                   <div>
                     <label htmlFor="potassium" className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Serum Potassium (mEq/L)
+                      {t('Serum Potassium (mEq/L)')}
                     </label>
-                    <p className="text-xs text-gray-500 mb-2">Get this value from your clinic lab results</p>
+                    <p className="text-xs text-gray-500 mb-2">{t('Get this value from your clinic lab results')}</p>
                     <input
                       id="potassium"
                       type="number"
@@ -326,9 +321,9 @@ export default function LogVitalsPage() {
                   </div>
                   <div>
                     <label htmlFor="hemoglobin" className="block text-base font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Hemoglobin (g/dL)
+                      {t('Hemoglobin (g/dL)')}
                     </label>
-                    <p className="text-xs text-gray-500 mb-2">Get this value from your clinic lab results</p>
+                    <p className="text-xs text-gray-500 mb-2">{t('Get this value from your clinic lab results')}</p>
                     <input
                       id="hemoglobin"
                       type="number"
@@ -345,7 +340,7 @@ export default function LogVitalsPage() {
 
             <div className="pt-4">
               <Button type="submit" variant="primary" fullWidth size="lg" className="text-xl py-5 rounded-xl" disabled={isSubmitting}>
-                {isSubmitting ? 'Saving...' : 'Save Readings'}
+                {isSubmitting ? t('Saving...') : t('Save Readings')}
               </Button>
             </div>
           </form>

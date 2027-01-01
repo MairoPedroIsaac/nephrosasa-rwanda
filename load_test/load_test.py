@@ -44,32 +44,33 @@ def check_safe_to_run(base_url, settings):
 SAMPLE_PAYLOAD = {
     "systolic_bp": 120,
     "diastolic_bp": 80,
-    "blood_sugar": 90,
+    "blood_sugar": 5.5,
     "hba1c": 5.5,
     "creatinine": 1.0,
     "gfr": 90.0,
     "bun": 15.0
 }
 
-async def get_auth_token(settings):
-    async with httpx.AsyncClient() as client:
-        response = await client.post(LOGIN_URL, json={"email": settings["LOAD_TEST_EMAIL"], "password": settings["LOAD_TEST_PASSWORD"]})
-        if response.status_code == 200:
-            return response.json().get("access")
-        else:
-            logging.error(f"Failed to authenticate. Status: {response.status_code}, Response: {response.text}")
-            raise Exception("Authentication failed")
+# The backend only accepts changes from its own website, which sends this header
+HEADERS = {"X-NephroSasa-Client": "load-test"}
 
-async def send_request(client, token):
-    headers = {"Authorization": f"Bearer {token}"}
+async def log_in(settings):
+    """Log in once and return the session cookies."""
+    async with httpx.AsyncClient(headers=HEADERS) as client:
+        response = await client.post(LOGIN_URL, json={"email": settings["LOAD_TEST_EMAIL"], "password": settings["LOAD_TEST_PASSWORD"]})
+        if response.status_code != 200:
+            raise RuntimeError(f"login failed with status {response.status_code}")
+        return {cookie.name: cookie.value for cookie in client.cookies.jar}
+
+async def send_request(client):
     start_time = time.perf_counter()
-    response = await client.post(VITALS_URL, json=SAMPLE_PAYLOAD, headers=headers)
+    response = await client.post(VITALS_URL, json=SAMPLE_PAYLOAD)
     end_time = time.perf_counter()
     return response.status_code, end_time - start_time
 
-async def run_batch(token, num_requests):
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        tasks = [send_request(client, token) for _ in range(num_requests)]
+async def run_batch(cookies, num_requests):
+    async with httpx.AsyncClient(timeout=30.0, headers=HEADERS, cookies=cookies) as client:
+        tasks = [send_request(client) for _ in range(num_requests)]
         batch_start_time = time.perf_counter()
         results = await asyncio.gather(*tasks)
         batch_end_time = time.perf_counter()
@@ -80,11 +81,10 @@ async def main():
     settings = {**read_env_file(BACKEND_DIR / ".env"), **os.environ}
     check_safe_to_run(BASE_URL, settings)
     try:
-        logging.info("Obtaining JWT token...")
-        token = await get_auth_token(settings)
-        logging.info("Token obtained successfully.")
+        cookies = await log_in(settings)
+        logging.info("Logged in.")
     except Exception as e:
-        logging.error(f"Exiting due to authentication error: {e}")
+        logging.error(f"Exiting because login failed: {e}")
         return
 
     batches = [10, 25, 50]
@@ -97,7 +97,7 @@ async def main():
     
     for batch_size in batches:
         logging.info(f"Running batch of {batch_size} concurrent requests...")
-        results, batch_duration = await run_batch(token, batch_size)
+        results, batch_duration = await run_batch(cookies, batch_size)
         
         times = [t for status, t in results]
         errors = [status for status, t in results if not (200 <= status < 300)]

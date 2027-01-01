@@ -1,31 +1,19 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { QrCode, ArrowRight, Info, Camera, X } from 'lucide-react';
-import apiClient from '@/lib/api';
-import { RECORD_SHARING_ENABLED } from '@/lib/features';
+import apiClient, { errorMessage } from '@/lib/api';
+import { isSharingPaused } from '@/lib/sharing';
+import { shareToken } from '@/lib/share-token';
 import SharingPaused from '@/components/shared/SharingPaused';
 import { Html5Qrcode } from 'html5-qrcode';
+import { t } from '@/lib/i18n';
 
 export default function DoctorScanQrPage() {
-  if (!RECORD_SHARING_ENABLED) {
-    return (
-      <SharingPaused
-        message="Patient QR codes and share links are switched off while we make them safer. Your patient list and schedule still work."
-        href="/en/doctor/schedule"
-        action="Open Schedule"
-      />
-    );
-  }
-  return <ScanQr />;
-}
-
-function ScanQr() {
   const router = useRouter();
-  const pathname = usePathname();
-  const locale = pathname.split('/')[1] || 'en';
-  
+  const [paused, setPaused] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [inputVal, setInputVal] = useState('');
   const [error, setError] = useState('');
 
@@ -42,32 +30,21 @@ function ScanQr() {
 
   const processToken = async (val: string) => {
     setError('');
-
-    if (!val) {
-      setError('Please enter a valid token or URL.');
+    const token = shareToken(val);
+    if (!token) {
+      setError(t('This is not a NephroSasa Rwanda share link. Ask the patient to show their QR code again.'));
       return;
     }
 
-    let token = val;
-    if (val.includes('/shared-record/')) {
-      const parts = val.split('/shared-record/');
-      if (parts.length > 1) {
-        token = parts[1].split('/')[0].split('?')[0];
-      }
-    }
-
-    if (!token || token.length < 5) {
-      setError('Invalid token format.');
-      return;
-    }
-
+    setOpening(true);
     try {
-      await apiClient.post('/doctor/add-patient/', { token });
+      const { data } = await apiClient.post('/doctor/add-patient/', { token });
+      router.push(`/en/doctor/patients/${data.id}`);
     } catch (err) {
-      console.error('Failed to save patient to list:', err);
+      if (isSharingPaused(err)) setPaused(true);
+      setError(errorMessage(err, t('We could not open this record. Please check your connection and try again.')));
+      setOpening(false);
     }
-
-    router.push(`/${locale}/shared-record/${token}`);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -89,7 +66,7 @@ function ScanQr() {
             // On successful scan
             html5QrCode.stop().then(() => {
               setIsScanning(false);
-              setInputVal(decodedText);
+              setInputVal(shareToken(decodedText));
               processToken(decodedText);
             }).catch(console.error);
           },
@@ -99,7 +76,7 @@ function ScanQr() {
         );
       } catch (err) {
         console.error("Camera error:", err);
-        setError("Failed to access camera. Please check permissions or use manual entry.");
+        setError(t('We could not use the camera. Allow camera access in your browser, or paste the link instead.'));
         setIsScanning(false);
       }
     }, 100);
@@ -116,13 +93,23 @@ function ScanQr() {
     setIsScanning(false);
   };
 
+  if (paused) {
+    return (
+      <SharingPaused
+        message={t('Patient QR codes and share links are switched off for now. Your schedule still works.')}
+        href="/en/doctor/schedule"
+        action={t('Open Schedule')}
+      />
+    );
+  }
+
   return (
     <div className="pb-16">
       <header className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 lg:pt-12">
-        <p className="font-mono text-xs uppercase tracking-[0.14em] text-gray-500">Doctor portal</p>
-        <h1 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tightest text-gray-900 dark:text-white">Scan Patient QR</h1>
+        <p className="font-mono text-xs uppercase tracking-[0.14em] text-gray-500">{t('Doctor portal')}</p>
+        <h1 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tightest text-gray-900 dark:text-white">{t('Scan Patient QR')}</h1>
         <p className="mt-2 max-w-2xl text-gray-500 dark:text-gray-400">
-          Enter a patient&apos;s NephroSasa share token or paste their share URL to access their health record.
+          {t('Scan the QR code your patient shows you, or paste their link. They can see that you opened their record.')}
         </p>
       </header>
 
@@ -131,7 +118,7 @@ function ScanQr() {
         <section className="relative overflow-hidden rounded-3xl bg-ink p-6 sm:p-8 text-white flex flex-col dark:ring-1 dark:ring-white/10">
           <div className="absolute inset-0 opacity-[0.06] [background-image:linear-gradient(rgba(255,255,255,.7)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.7)_1px,transparent_1px)] [background-size:40px_40px] [mask-image:radial-gradient(ellipse_at_top_right,black,transparent_70%)]" />
           <div className="relative flex flex-1 flex-col">
-            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/50">Camera</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/50">{t('Camera')}</p>
             {!isScanning ? (
               <>
                 <div className="my-8 flex flex-1 items-center justify-center">
@@ -148,7 +135,7 @@ function ScanQr() {
                   onClick={startScanner}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 font-semibold text-ink transition-transform hover:-translate-y-0.5"
                 >
-                  <Camera size={19} /> Scan with Camera
+                  <Camera size={19} />{' '}{t('Scan with Camera')}
                 </button>
               </>
             ) : (
@@ -159,7 +146,7 @@ function ScanQr() {
                   onClick={stopScanner}
                   className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/20 px-6 py-3 font-semibold text-white transition hover:bg-white/10"
                 >
-                  <X size={18} /> Cancel Scanning
+                  <X size={18} />{' '}{t('Cancel Scanning')}
                 </button>
               </div>
             )}
@@ -168,34 +155,35 @@ function ScanQr() {
 
         {/* Manual */}
         <section className="rounded-3xl border border-gray-200 bg-white p-6 sm:p-8 flex flex-col dark:border-white/10 dark:bg-gray-900">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-gray-500">Or enter it yourself</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-gray-500">{t('Or enter it yourself')}</p>
           <form onSubmit={handleSubmit} className="mt-6 flex flex-1 flex-col">
             <label htmlFor="tokenInput" className="text-sm font-semibold text-gray-900 dark:text-white">
-              Patient Share Token or URL
+              {t("Patient's share link")}
             </label>
             <input
               id="tokenInput"
               type="text"
               value={inputVal}
               onChange={(e) => setInputVal(e.target.value)}
-              placeholder="Enter token (e.g. abc123...) or paste full share URL"
+              placeholder={t('Paste the link here')}
               className="mt-2 w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3.5 font-mono text-sm text-gray-900 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/15 dark:border-white/10 dark:bg-white/5 dark:text-white"
             />
-            {error && <p className="mt-2 text-sm text-red-600 dark:text-red-300">{error}</p>}
+            {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-300">{error}</p>}
             <button
               type="submit"
+              disabled={opening}
               className="group mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-primary-dark"
             >
-              Access Patient Record
+              {opening ? t('Opening the record...') : t('Open patient record')}
               <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
             </button>
 
             <div className="mt-8 border-t border-gray-100 pt-6 dark:border-white/5">
               <p className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
-                <Info size={16} className="text-primary" /> How to get a patient&apos;s token
+                <Info size={16} className="text-primary" />{' '}{t("How to get a patient's link")}
               </p>
               <p className="mt-2 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
-                Ask your patient to go to <span className="font-semibold text-gray-700 dark:text-gray-200">Share Record</span> in their NephroSasa portal and share their QR code or copy their share URL. You can then paste it here or scan the QR code to instantly access their kidney health history.
+                {t('Ask your patient to open')}{' '}<span className="font-semibold text-gray-700 dark:text-gray-200">{t('Share Record')}</span>{' '}{t('in NephroSasa Rwanda and create a QR code. It works for 24 hours. After you open it, the patient stays in your list until they remove your access.')}
               </p>
             </div>
           </form>

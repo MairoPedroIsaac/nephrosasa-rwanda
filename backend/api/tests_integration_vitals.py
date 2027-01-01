@@ -1,23 +1,14 @@
-import secrets
-
-from django.test import override_settings
-from rest_framework.test import APITestCase
-from django.contrib.auth import get_user_model
 from api.models import PatientProfile, VitalLog
-from unittest.mock import patch
-from rest_framework_simplejwt.tokens import RefreshToken
+from api.testing import PASSWORD, ApiTestCase, User
 
-User = get_user_model()
 
-# A new random password for every test run
-PASSWORD = secrets.token_urlsafe(16)
-
-class VitalsIntegrationTests(APITestCase):
+class VitalsIntegrationTests(ApiTestCase):
 
     def setUp(self):
+        super().setUp()
         self.log_vitals_url = '/api/vitals/log/'
         self.history_url = '/api/vitals/history/'
-        self.generate_token_url = '/api/patient/generate-share-token/'
+        self.generate_token_url = '/api/patient/share-link/'
 
         # Create Patient user
         self.user = User.objects.create_user(
@@ -29,14 +20,9 @@ class VitalsIntegrationTests(APITestCase):
         )
         self.patient_profile = PatientProfile.objects.create(user=self.user)
 
-        # Authenticate client
-        refresh = RefreshToken.for_user(self.user)
-        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {refresh.access_token}')
+        self.client.force_authenticate(self.user)
 
-    @patch('api.views.requests.post')
-    def test_log_vital_success(self, mock_post):
-        mock_post.return_value.status_code = 202
-
+    def test_log_vital_success(self):
         data = {
             'systolic_bp': 120,
             'diastolic_bp': 80,
@@ -55,10 +41,7 @@ class VitalsIntegrationTests(APITestCase):
         self.assertEqual(log.diastolic_bp, 80)
         self.assertEqual(log.blood_sugar, 5.5)
 
-    @patch('api.views.requests.post')
-    def test_log_vital_triggers_risk_score(self, mock_post):
-        mock_post.return_value.status_code = 202
-
+    def test_log_vital_triggers_risk_score(self):
         data = {
             'systolic_bp': 180,
             'diastolic_bp': 110,
@@ -79,7 +62,7 @@ class VitalsIntegrationTests(APITestCase):
 
     def test_log_vital_unauthenticated_fails(self):
         # Clear auth
-        self.client.credentials()
+        self.client.force_authenticate(None)
         
         data = {
             'systolic_bp': 120,
@@ -101,10 +84,7 @@ class VitalsIntegrationTests(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('blood_sugar', response.data)
 
-    @patch('api.views.requests.post')
-    def test_health_history_returns_patient_own_data(self, mock_post):
-        mock_post.return_value.status_code = 202
-
+    def test_health_history_returns_patient_own_data(self):
         # Log 2 vitals
         data1 = {'systolic_bp': 120, 'diastolic_bp': 80, 'blood_sugar': 5.5}
         data2 = {'systolic_bp': 130, 'diastolic_bp': 85, 'blood_sugar': 6.0}
@@ -121,7 +101,6 @@ class VitalsIntegrationTests(APITestCase):
         self.assertEqual(response.data[0]['systolic_bp'], 130)
         self.assertEqual(response.data[1]['systolic_bp'], 120)
 
-    @override_settings(RECORD_SHARING_ENABLED=True)
     def test_qr_code_generation_success(self):
         response = self.client.post(self.generate_token_url, format='json')
         self.assertEqual(response.status_code, 200)

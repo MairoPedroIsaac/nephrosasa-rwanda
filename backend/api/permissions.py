@@ -11,3 +11,11 @@ class IsVerifiedDoctor(BasePermission):
             return False
         profile = getattr(user, 'doctor_profile', None)
         return profile is not None and profile.is_verified
+
+
+class IsPatient(BasePermission):
+    message = 'Only patients can use this page.'
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(user and user.is_authenticated and user.role == 'patient' and hasattr(user, 'patient_profile'))

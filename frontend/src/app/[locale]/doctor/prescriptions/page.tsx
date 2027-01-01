@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { FileText, ArrowRight, Users, ScanLine } from 'lucide-react';
 import apiClient from '@/lib/api';
 import DoctorAccessNotice, { accessDeniedReason } from '@/components/shared/DoctorAccessNotice';
+import { t } from '@/lib/i18n';
 
 interface Patient {
+  id: number;
   patient_name: string;
   email: string;
 }
@@ -34,9 +36,9 @@ export default function DoctorPrescriptionsPage() {
   return (
     <div className="pb-16">
       <header className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 lg:pt-12">
-        <p className="font-mono text-xs uppercase tracking-[0.14em] text-gray-500">Doctor portal</p>
-        <h1 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tightest text-gray-900 dark:text-white">Prescriptions</h1>
-        <p className="mt-2 text-gray-500 dark:text-gray-400">Manage and issue prescriptions for your patients.</p>
+        <p className="font-mono text-xs uppercase tracking-[0.14em] text-gray-500">{t('Doctor portal')}</p>
+        <h1 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tightest text-gray-900 dark:text-white">{t('Prescriptions')}</h1>
+        <p className="mt-2 text-gray-500 dark:text-gray-400">{t('Writing prescriptions here is coming soon.')}</p>
         {denied && <DoctorAccessNotice reason={denied} />}
       </header>
 
@@ -48,15 +50,15 @@ export default function DoctorPrescriptionsPage() {
             <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white/10 text-primary-light">
               <FileText size={26} />
             </span>
-            <h2 className="mt-8 font-display text-3xl sm:text-4xl font-bold tracking-tight">No prescriptions issued yet.</h2>
+            <h2 className="mt-8 font-display text-3xl sm:text-4xl font-bold tracking-tight">{t('Coming soon.')}</h2>
             <p className="mt-3 max-w-md text-white/60">
-              You can write prescriptions for patients once they appear in your My Patients list.
+              {t('You cannot write prescriptions in NephroSasa Rwanda yet. Please keep using your usual prescription process.')}
             </p>
             <Link
               href="/en/doctor/patients"
               className="group mt-8 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3.5 font-semibold text-ink transition-transform hover:-translate-y-0.5"
             >
-              Write New Prescription
+              {t('Open My Patients')}
               <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
             </Link>
           </div>
@@ -65,7 +67,7 @@ export default function DoctorPrescriptionsPage() {
         {/* Patients to prescribe for */}
         <section className="rounded-3xl border border-gray-200 bg-white dark:border-white/10 dark:bg-gray-900">
           <div className="flex items-center justify-between px-6 pt-6 pb-4">
-            <h2 className="font-display text-xl font-bold text-gray-900 dark:text-white">My Patients</h2>
+            <h2 className="font-display text-xl font-bold text-gray-900 dark:text-white">{t('My Patients')}</h2>
             <span className="font-mono text-xs text-gray-400">{loading ? '' : patients.length}</span>
           </div>
           {loading ? (
@@ -77,17 +79,17 @@ export default function DoctorPrescriptionsPage() {
           ) : patients.length === 0 ? (
             <div className="px-6 pb-6">
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                {denied ? 'Your patients will appear here once your account is verified.' : 'When a patient shares their QR code with you and you scan it, their record will appear here.'}
+                {denied ? t('Your patients will appear here once your account is verified.') : t('When a patient shares their QR code with you and you scan it, their record will appear here.')}
               </p>
               <Link href="/en/doctor/scan-qr" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">
-                <ScanLine size={16} /> Scan Patient QR
+                <ScanLine size={16} />{' '}{t('Scan Patient QR')}
               </Link>
             </div>
           ) : (
             <ul className="divide-y divide-gray-100 border-t border-gray-100 dark:divide-white/5 dark:border-white/5">
               {patients.map((p) => (
-                <li key={p.email}>
-                  <Link href="/en/doctor/patients" className="group flex items-center gap-3 px-6 py-4 transition-colors hover:bg-gray-50 dark:hover:bg-white/[0.03]">
+                <li key={p.id}>
+                  <Link href={`/en/doctor/patients/${p.id}`} className="group flex items-center gap-3 px-6 py-4 transition-colors hover:bg-gray-50 dark:hover:bg-white/[0.03]">
                     <span className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
                       {initials(p.patient_name)}
                     </span>
@@ -102,7 +104,7 @@ export default function DoctorPrescriptionsPage() {
           )}
           <div className="border-t border-gray-100 px-6 py-4 dark:border-white/5">
             <Link href="/en/doctor/patients" className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">
-              <Users size={15} /> View all patients
+              <Users size={15} />{' '}{t('View all patients')}
             </Link>
           </div>
         </section>

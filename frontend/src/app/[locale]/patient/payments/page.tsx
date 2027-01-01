@@ -1,89 +1,35 @@
 'use client';
 
 import React from 'react';
-import { CreditCard, QrCode, Smartphone, ArrowRight } from 'lucide-react';
-import Card from '@/components/ui/Card';
-import Button from '@/components/ui/Button';
-import Collapsible from '@/components/ui/Collapsible';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import { t } from '@/lib/i18n';
 
 export default function PaymentsPage() {
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-          <CreditCard className="text-primary" size={32} />
-          Mobile Payments & Billing
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-2">
-          Manage your consultation fees and billing through seamless mobile money integration.
-        </p>
-      </div>
+    <div className="mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6 lg:px-8 lg:pt-12">
+      <h1 className="font-display text-4xl font-extrabold tracking-tightest text-gray-900 dark:text-white sm:text-5xl">{t('Payments')}</h1>
+      <p className="mt-2 max-w-2xl text-gray-500 dark:text-gray-400">
+        {t('You cannot pay through NephroSasa Rwanda yet. Please pay your clinic or doctor directly, and never send money to a number that claims to be ours.')}
+      </p>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        {/* MTN MoMo */}
-        <Card className="shadow-xl shadow-primary/5 p-8 border-t-4 border-[#ffcc00]">
-          <div className="flex justify-between items-start mb-6">
-            <div className="w-16 h-16 bg-[#ffcc00]/10 rounded-2xl flex items-center justify-center">
-              <Smartphone size={32} className="text-[#e6b800]" />
-            </div>
-            <span className="bg-[#ffcc00] text-black font-bold px-3 py-1 rounded text-sm">MTN MoMo</span>
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">Pay via MTN Mobile Money</h2>
-          <p className="text-gray-600 dark:text-gray-400 mb-6">
-            Instant, secure payments directly from your MTN number. 
-          </p>
-          <div className="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <QrCode size={24} className="text-gray-500" />
-              <span className="font-mono text-lg font-bold tracking-wider text-gray-900 dark:text-white">*182*8*1*123456#</span>
-            </div>
-          </div>
-          <Button variant="outline" fullWidth size="lg" className="border-gray-200 dark:border-gray-700">
-            Generate Payment QR
-          </Button>
-        </Card>
+      <section className="mt-8 rounded-3xl border border-gray-200 bg-white p-6 dark:border-white/10 dark:bg-gray-900 sm:p-8">
+        <h2 className="font-display text-2xl font-bold text-gray-900 dark:text-white">{t('Coming soon')}</h2>
+        <ul className="mt-5 divide-y divide-gray-100 dark:divide-white/5">
+          <li className="flex items-center justify-between gap-4 py-4">
+            <span className="text-gray-700 dark:text-gray-300">{t('Pay for a consultation from your phone')}</span>
+            <span className="rounded bg-[#ffcc00] px-3 py-1 text-sm font-bold text-black">MTN MoMo</span>
+          </li>
+          <li className="flex items-center justify-between gap-4 py-4">
+            <span className="text-gray-700 dark:text-gray-300">{t('Pay for a consultation from your phone')}</span>
+            <span className="rounded bg-[#e60000] px-3 py-1 text-sm font-bold text-white">Airtel Money</span>
+          </li>
+        </ul>
+      </section>
 
-        {/* Airtel Money */}
-        <Card className="shadow-xl shadow-primary/5 p-8 border-t-4 border-[#ff0000]">
-          <div className="flex justify-between items-start mb-6">
-            <div className="w-16 h-16 bg-[#ff0000]/10 rounded-2xl flex items-center justify-center">
-              <Smartphone size={32} className="text-[#ff0000]" />
-            </div>
-            <span className="bg-[#ff0000] text-white font-bold px-3 py-1 rounded text-sm">Airtel Money</span>
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">Pay via Airtel Money</h2>
-          <p className="text-gray-600 dark:text-gray-400 mb-6">
-            Quickly settle your consultation bills using Airtel Money.
-          </p>
-          <div className="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <QrCode size={24} className="text-gray-500" />
-              <span className="font-mono text-lg font-bold tracking-wider text-gray-900 dark:text-white">*500*4*123456#</span>
-            </div>
-          </div>
-          <Button variant="outline" fullWidth size="lg" className="border-gray-200 dark:border-gray-700">
-            Generate Payment QR
-          </Button>
-        </Card>
-      </div>
-
-      {/* Billing History Placeholder */}
-      <Card className="mt-8 shadow-xl shadow-primary/5 p-8">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white">Recent Transactions</h2>
-          <Button variant="outline" size="sm" className="border-gray-200 dark:border-gray-700">
-            Download Invoice
-          </Button>
-        </div>
-        <Collapsible 
-          title={<span className="font-medium text-gray-700 dark:text-gray-300">View Transactions</span>}
-          className="border border-gray-200 dark:border-gray-700"
-        >
-          <div className="text-center py-10 bg-gray-50 dark:bg-gray-800/30">
-            <p className="text-gray-500 dark:text-gray-400">No recent transactions found.</p>
-          </div>
-        </Collapsible>
-      </Card>
+      <Link href="/en/patient/consult" className="group mt-8 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 font-semibold text-white hover:bg-primary-dark">
+        {t('Book a consultation')}{' '}<ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
+      </Link>
     </div>
   );
 }

@@ -3,18 +3,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { User, Mail, Phone, Edit2, Shield, Camera, X, Eye, EyeOff } from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth';
-import apiClient, { API_URL } from '@/lib/api';
+import apiClient, { errorMessage } from '@/lib/api';
+import { removePhoto, uploadPhoto } from '@/lib/photo';
+import { storeUser } from '@/lib/session';
+import DeleteAccount from '@/components/shared/DeleteAccount';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
-
-const getImageUrl = (url: string | null | undefined) => {
-  if (!url) return '';
-  if (url.startsWith('http') || url.startsWith('blob:') || url.startsWith('data:')) return url;
-  return `${API_URL.replace('/api', '')}${url.startsWith('/') ? '' : '/'}${url}`;
-};
+import ProfilePhoto from '@/components/shared/ProfilePhoto';
+import { t } from '@/lib/i18n';
 
 export default function ProfilePage() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<ReturnType<typeof getCurrentUser>>(null);
   
   // States
   const [isEditingMode, setIsEditingMode] = useState(false);
@@ -49,43 +48,39 @@ export default function ProfilePage() {
       setMessage('');
       setError('');
       const response = await apiClient.put('/auth/profile/update/', editForm);
-      setMessage(response.data.message || 'Profile updated successfully');
+      setMessage(t('Profile updated successfully'));
       setIsEditingMode(false);
       
-      const updatedUser = { ...user, ...editForm };
-      setUser(updatedUser);
-      const stored = localStorage.getItem('user');
-      if (stored) {
-        localStorage.setItem('user', JSON.stringify({ ...JSON.parse(stored), ...editForm }));
-      }
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to update details');
+      storeUser(response.data.user);
+      setUser(getCurrentUser());
+    } catch (err) {
+      setError(errorMessage(err, t('We could not save your details. Please try again.')));
     }
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const formData = new FormData();
-      formData.append('profile_picture', e.target.files[0]);
-      try {
-        setMessage('');
-        setError('');
-        const response = await apiClient.put('/auth/profile/update/', formData, {
-          headers: { 'Content-Type': 'multipart/form-data' }
-        });
-        setMessage('Profile picture updated successfully!');
-        const newPhotoUrl = response.data.user.profile_picture;
-        const updatedUser = { ...user, profile_picture: newPhotoUrl };
-        setUser(updatedUser);
-        
-        const stored = localStorage.getItem('user');
-        if (stored) {
-          localStorage.setItem('user', JSON.stringify({ ...JSON.parse(stored), profile_picture: newPhotoUrl }));
-        }
-        window.dispatchEvent(new Event('userProfileUpdated'));
-      } catch (err) {
-        setError('Failed to upload profile picture');
-      }
+    const file = e.target.files?.[0];
+    if (!file) return;
+    // Lets the same file be chosen again after an error
+    e.target.value = '';
+    try {
+      setMessage('');
+      setError('');
+      setUser(await uploadPhoto(file));
+      setMessage(t('Profile photo updated.'));
+    } catch (err) {
+      setError(errorMessage(err, t('We could not upload this photo. Please try again.')));
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    try {
+      setMessage('');
+      setError('');
+      setUser(await removePhoto());
+      setMessage(t('Profile photo removed.'));
+    } catch (err) {
+      setError(errorMessage(err, t('We could not remove your photo. Please try again.')));
     }
   };
 
@@ -94,11 +89,11 @@ export default function ProfilePage() {
       setMessage('');
       setError('');
       const response = await apiClient.post('/auth/change-password/', passwordForm);
-      setMessage(response.data.message || 'Password changed successfully');
+      setMessage(t('Password changed successfully'));
       setIsPasswordModalOpen(false);
       setPasswordForm({ current_password: '', new_password: '', confirm_new_password: '' });
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to change password');
+    } catch (err) {
+      setError(errorMessage(err, t('We could not change your password. Please try again.')));
     }
   };
 
@@ -125,10 +120,10 @@ export default function ProfilePage() {
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
           <User className="text-primary" size={32} />
-          Patient Profile
+          {t('Patient Profile')}
         </h1>
         <p className="text-gray-600 dark:text-gray-400 mt-2">
-          Manage your personal information and security settings.
+          {t('Manage your personal information and security settings.')}
         </p>
       </div>
 
@@ -138,7 +133,7 @@ export default function ProfilePage() {
           <Card className="text-center shadow-xl shadow-primary/5 p-8 relative">
             <div className="w-32 h-32 mx-auto bg-gradient-to-br from-primary to-accent rounded-full flex items-center justify-center text-white text-4xl font-bold mb-4 shadow-lg overflow-hidden relative group">
               {user.profile_picture ? (
-                <img src={getImageUrl(user.profile_picture)} alt="Profile" className="w-full h-full object-cover" />
+                <ProfilePhoto src={user.profile_picture} alt={t('Profile')} />
               ) : (
                 <span>{user.first_name?.[0] || '?'}{user.last_name?.[0] || '?'}</span>
               )}
@@ -154,14 +149,14 @@ export default function ProfilePage() {
               type="file" 
               ref={fileInputRef} 
               className="hidden" 
-              accept="image/*" 
+              accept="image/jpeg,image/png,image/webp" 
               onChange={handleFileChange} 
             />
 
             <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-1">
               {user.first_name} {user.last_name}
             </h2>
-            <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">NephroSasa Patient</p>
+            <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">{t('NephroSasa Patient')}</p>
             <Button 
               variant="outline" 
               fullWidth 
@@ -169,25 +164,30 @@ export default function ProfilePage() {
               onClick={() => fileInputRef.current?.click()}
             >
               <Edit2 size={16} className="mr-2" />
-              Edit Photo
+              {t('Edit Photo')}
             </Button>
+            {user.profile_picture && (
+              <button onClick={handleRemovePhoto} className="mt-3 text-sm font-semibold text-red-600 hover:underline dark:text-red-300">
+                {t('Remove photo')}
+              </button>
+            )}
           </Card>
 
           <Card className="shadow-xl shadow-primary/5 p-6 border-t-4 border-accent">
             <h3 className="font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
               <Shield size={18} className="text-accent" />
-              Account Status
+              {t('Account Status')}
             </h3>
             <div className="flex items-center justify-between py-2 border-b border-gray-100 dark:border-gray-800">
-              <span className="text-gray-600 dark:text-gray-400 text-sm">Status</span>
-              <span className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-2 py-1 rounded text-xs font-bold">ACTIVE</span>
+              <span className="text-gray-600 dark:text-gray-400 text-sm">{t('Status')}</span>
+              <span className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-2 py-1 rounded text-xs font-bold">{t('ACTIVE')}</span>
             </div>
             <div className="flex items-center justify-between py-2 border-b border-gray-100 dark:border-gray-800">
-              <span className="text-gray-600 dark:text-gray-400 text-sm">Verification</span>
-              <span className="text-gray-900 dark:text-white text-sm font-medium">Verified</span>
+              <span className="text-gray-600 dark:text-gray-400 text-sm">{t('Email')}</span>
+              <span className="text-gray-900 dark:text-white text-sm font-medium">{user.email_verified ? t('Confirmed') : t('Not confirmed yet')}</span>
             </div>
             <div className="flex items-center justify-between py-2">
-              <span className="text-gray-600 dark:text-gray-400 text-sm">Patient ID</span>
+              <span className="text-gray-600 dark:text-gray-400 text-sm">{t('Patient ID')}</span>
               <span className="text-gray-900 dark:text-white text-sm font-medium">NSR-{user.id?.toString().padStart(4, '0')}</span>
             </div>
           </Card>
@@ -197,16 +197,16 @@ export default function ProfilePage() {
         <div className="md:col-span-2">
           <Card className="shadow-xl shadow-primary/5 p-8 h-full">
             <div className="flex justify-between items-center mb-6 border-b border-gray-100 dark:border-gray-800 pb-4">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white">Personal Information</h2>
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t('Personal Information')}</h2>
               {!isEditingMode ? (
                 <Button variant="outline" size="sm" onClick={() => setIsEditingMode(true)} className="bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700">
                   <Edit2 size={14} className="mr-2" />
-                  Edit Details
+                  {t('Edit Details')}
                 </Button>
               ) : (
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setIsEditingMode(false)}>Cancel</Button>
-                  <Button variant="primary" size="sm" onClick={handleSaveDetails}>Save</Button>
+                  <Button variant="outline" size="sm" onClick={() => setIsEditingMode(false)}>{t('Cancel')}</Button>
+                  <Button variant="primary" size="sm" onClick={handleSaveDetails}>{t('Save')}</Button>
                 </div>
               )}
             </div>
@@ -214,7 +214,7 @@ export default function ProfilePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-8">
               <div>
                 <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-1">
-                  <User size={16} /> First Name
+                  <User size={16} />{' '}{t('First Name')}
                 </label>
                 {isEditingMode ? (
                   <input 
@@ -230,7 +230,7 @@ export default function ProfilePage() {
               
               <div>
                 <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-1">
-                  <User size={16} /> Last Name
+                  <User size={16} />{' '}{t('Last Name')}
                 </label>
                 {isEditingMode ? (
                   <input 
@@ -246,14 +246,14 @@ export default function ProfilePage() {
 
               <div>
                 <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-1">
-                  <Mail size={16} /> Email Address
+                  <Mail size={16} />{' '}{t('Email Address')}
                 </label>
                 <p className="font-medium text-gray-500 dark:text-gray-500 text-lg cursor-not-allowed">{user.email}</p>
               </div>
 
               <div>
                 <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-1">
-                  <Phone size={16} /> Phone Number
+                  <Phone size={16} />{' '}{t('Phone Number')}
                 </label>
                 {isEditingMode ? (
                   <input 
@@ -263,19 +263,19 @@ export default function ProfilePage() {
                     className="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg p-2 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary"
                   />
                 ) : (
-                  <p className="font-medium text-gray-900 dark:text-white text-lg">{user.phone_number || 'Not provided'}</p>
+                  <p className="font-medium text-gray-900 dark:text-white text-lg">{user.phone_number || t('Not provided')}</p>
                 )}
               </div>
 
               <div className="sm:col-span-2 mt-4 pt-6 border-t border-gray-100 dark:border-gray-800">
-                <h3 className="font-semibold text-gray-900 dark:text-white mb-4">Security Settings</h3>
+                <h3 className="font-semibold text-gray-900 dark:text-white mb-4">{t('Security Settings')}</h3>
                 <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700/50">
                   <div>
-                    <p className="font-medium text-gray-900 dark:text-white">Password</p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">Update your account password</p>
+                    <p className="font-medium text-gray-900 dark:text-white">{t('Password')}</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{t('Update your account password')}</p>
                   </div>
                   <Button variant="outline" size="sm" className="bg-white dark:bg-gray-800" onClick={() => setIsPasswordModalOpen(true)}>
-                    Change Password
+                    {t('Change Password')}
                   </Button>
                 </div>
               </div>
@@ -284,12 +284,16 @@ export default function ProfilePage() {
         </div>
       </div>
 
+      <div className="mt-8">
+        <DeleteAccount />
+      </div>
+
       {/* Password Change Modal */}
       {isPasswordModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <Card className="w-full max-w-md shadow-2xl">
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-bold text-gray-900 dark:text-white">Change Password</h3>
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white">{t('Change Password')}</h3>
               <button onClick={() => setIsPasswordModalOpen(false)} className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
                 <X size={20} />
               </button>
@@ -297,7 +301,7 @@ export default function ProfilePage() {
             
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Current Password</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('Current Password')}</label>
                 <div className="relative">
                   <input 
                     type={showCurrentPassword ? "text" : "password"}
@@ -315,7 +319,7 @@ export default function ProfilePage() {
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">New Password</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('New Password')}</label>
                 <div className="relative">
                   <input 
                     type={showNewPassword ? "text" : "password"}
@@ -333,7 +337,7 @@ export default function ProfilePage() {
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Confirm New Password</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('Confirm New Password')}</label>
                 <div className="relative">
                   <input 
                     type={showConfirmPassword ? "text" : "password"}
@@ -352,8 +356,8 @@ export default function ProfilePage() {
               </div>
               
               <div className="pt-4 flex gap-3">
-                <Button variant="outline" fullWidth onClick={() => setIsPasswordModalOpen(false)}>Cancel</Button>
-                <Button variant="primary" fullWidth onClick={handleChangePassword}>Save Password</Button>
+                <Button variant="outline" fullWidth onClick={() => setIsPasswordModalOpen(false)}>{t('Cancel')}</Button>
+                <Button variant="primary" fullWidth onClick={handleChangePassword}>{t('Save Password')}</Button>
               </div>
             </div>
           </Card>

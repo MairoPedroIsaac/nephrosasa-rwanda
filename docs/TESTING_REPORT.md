@@ -1,5 +1,13 @@
 # NephroSasa Rwanda: Final Testing and Deployment Report
 
+> **Correction, December 2026.** This is the capstone report as submitted. Several statements no longer describe the project, or were not accurate:
+>
+> - The risk score is now hidden from patients, doctors and emails until it is clinically validated.
+> - Only the 4 model tests ran automatically on each push. The backend tests did not. All backend, website, model and load test checks now run on every push and pull request.
+> - Local testing used the production database. The backend now refuses to do this, and tests use temporary databases.
+> - Share links now expire after 24 hours, need a verified doctor to log in, and can be switched off by the patient.
+> - The 84.94% accuracy was measured on held-back rows of a public dataset. It says nothing about accuracy for Rwandan patients, and no worsening trend is detected automatically.
+
 ## 1. Testing Results
 
 ### 1.1 Demonstration of Functionality Under Different Testing Strategies

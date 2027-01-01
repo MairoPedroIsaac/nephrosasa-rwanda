@@ -8,14 +8,14 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter, usePathname } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { Menu, X, Globe, Moon, Sun } from 'lucide-react';
 import { getCurrentUser, logout, isAuthenticated } from '@/lib/auth';
 import Button from '../ui/Button';
 import { getLang, setLang, Lang } from '@/lib/translate';
+import { t } from '@/lib/i18n';
 
 const Navbar = () => {
-  const router = useRouter();
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -78,10 +78,10 @@ const Navbar = () => {
 
   // Navigation links
   const navLinks = [
-    { href: `/en`, label: 'Home' },
-    { href: `/en/about`, label: 'About' },
-    { href: `/en/contact`, label: 'Contact' },
-    { href: `/en/privacy-policy`, label: 'Privacy Policy' },
+    { href: `/en`, label: t('Home') },
+    { href: `/en/about`, label: t('About') },
+    { href: `/en/contact`, label: t('Contact') },
+    { href: `/en/privacy-policy`, label: t('Privacy Policy') },
   ];
 
   if (pathname.includes('/patient/') || pathname.includes('/doctor/') || pathname.includes('/admin/') || pathname.includes('/shared-record/')) {
@@ -102,7 +102,7 @@ const Navbar = () => {
             <div className="h-9 w-9 md:h-10 md:w-10 relative flex-shrink-0">
               <Image
                 src="/nephrosasa-icon.png"
-                alt="NephroSasa Rwanda Logo Icon"
+                alt={t('NephroSasa Rwanda Logo Icon')}
                 fill
                 className="object-contain"
                 sizes="48px"
@@ -114,7 +114,7 @@ const Navbar = () => {
                 NephroSasa Rwanda
               </span>
               <span className={`text-xs font-medium hidden sm:block ${onDark ? 'text-white/60' : 'text-gray-500 dark:text-gray-400'}`}>
-                Monitor Your Kidneys. Before It&apos;s Too Late.
+                {t("Monitor Your Kidneys. Before It's Too Late.")}
               </span>
             </div>
           </Link>
@@ -147,21 +147,21 @@ const Navbar = () => {
                   onClick={() => switchLanguage('en')}
                   className="flex items-center space-x-3 w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                 >
-                  <img src="https://flagcdn.com/w20/gb.png" srcSet="https://flagcdn.com/w40/gb.png 2x" width="20" alt="English Flag" className="rounded-sm shadow-sm" />
+                  <img src="/images/flags/united-kingdom.svg" width="20" alt={t('English Flag')} className="rounded-sm shadow-sm" />
                   <span className="font-medium text-sm">English</span>
                 </button>
                 <button
                   onClick={() => switchLanguage('rw')}
                   className="flex items-center space-x-3 w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                 >
-                  <img src="https://flagcdn.com/w20/rw.png" srcSet="https://flagcdn.com/w40/rw.png 2x" width="20" alt="Rwanda Flag" className="rounded-sm shadow-sm" />
+                  <img src="/images/flags/rwanda.svg" width="20" alt={t('Rwanda Flag')} className="rounded-sm shadow-sm" />
                   <span className="font-medium text-sm">Kinyarwanda</span>
                 </button>
                 <button
                   onClick={() => switchLanguage('fr')}
                   className="flex items-center space-x-3 w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors border-t-0"
                 >
-                  <img src="https://flagcdn.com/w20/fr.png" srcSet="https://flagcdn.com/w40/fr.png 2x" width="20" alt="France Flag" className="rounded-sm shadow-sm" />
+                  <img src="/images/flags/france.svg" width="20" alt={t('French Flag')} className="rounded-sm shadow-sm" />
                   <span className="font-medium text-sm">Français</span>
                 </button>
               </div>
@@ -171,7 +171,7 @@ const Navbar = () => {
             <button 
               onClick={toggleTheme}
               className={`p-2 rounded-full transition-colors ${onDark ? 'text-white/80 hover:bg-white/10' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
-              aria-label="Toggle Dark Mode"
+              aria-label={t('Toggle Dark Mode')}
             >
               {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
             </button>
@@ -182,12 +182,12 @@ const Navbar = () => {
                 {!pathname.includes('/dashboard') && (
                   <Link href={`/en/${userType === 'DOCTOR' ? 'doctor' : 'patient'}/dashboard`}>
                     <Button variant="outline" size="sm">
-                      Dashboard
+                      {t('Dashboard')}
                     </Button>
                   </Link>
                 )}
                 <Button variant="primary" size="sm" onClick={handleLogout}>
-                  Logout
+                  {t('Logout')}
                 </Button>
               </div>
             )}
@@ -195,12 +195,12 @@ const Navbar = () => {
               <div className="flex items-center space-x-4">
                 <Link href={`/en/login`}>
                   <Button variant="outline" size="sm" className={onDark ? '!border-white/30 !text-white hover:!border-white' : ''}>
-                    Login
+                    {t('Login')}
                   </Button>
                 </Link>
                 <Link href={`/en/register`}>
                   <Button variant={onDark ? 'outline' : 'secondary'} size="sm" className={onDark ? '!bg-white !text-ink !border-white' : ''}>
-                    Register
+                    {t('Register')}
                   </Button>
                 </Link>
               </div>
@@ -211,14 +211,14 @@ const Navbar = () => {
             <button 
               onClick={toggleTheme}
               className={`p-2 rounded-full transition-colors ${onDark ? 'text-white/80 hover:bg-white/10' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
-              aria-label="Toggle Dark Mode"
+              aria-label={t('Toggle Dark Mode')}
             >
               {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
             </button>
             {/* Mobile Menu Button */}
             <button
               onClick={toggleMenu}
-              aria-label="Open menu"
+              aria-label={t('Open menu')}
               className={`p-2 rounded-full transition-colors ${onDark ? 'text-white hover:bg-white/10' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
             >
               {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
@@ -246,16 +246,16 @@ const Navbar = () => {
 
             {/* Mobile Language Switcher */}
             <div className="px-4 py-2 border-t border-gray-100 dark:border-gray-800">
-              <p className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">Language</p>
+              <p className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">{t('Language')}</p>
               <div className="flex space-x-2">
                 <button onClick={() => { switchLanguage('en'); setIsMenuOpen(false); }} className={`px-3 py-1.5 text-sm rounded-full border flex items-center gap-2 ${currentLocale === 'en' ? 'bg-primary text-white border-primary' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200'}`}>
-                  <img src="https://flagcdn.com/w20/gb.png" srcSet="https://flagcdn.com/w40/gb.png 2x" width="16" alt="EN" className="rounded-sm" /> EN
+                  <img src="/images/flags/united-kingdom.svg" width="16" alt="EN" className="rounded-sm" /> EN
                 </button>
                 <button onClick={() => { switchLanguage('rw'); setIsMenuOpen(false); }} className={`px-3 py-1.5 text-sm rounded-full border flex items-center gap-2 ${currentLocale === 'rw' ? 'bg-primary text-white border-primary' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200'}`}>
-                  <img src="https://flagcdn.com/w20/rw.png" srcSet="https://flagcdn.com/w40/rw.png 2x" width="16" alt="RW" className="rounded-sm" /> RW
+                  <img src="/images/flags/rwanda.svg" width="16" alt="RW" className="rounded-sm" /> RW
                 </button>
                 <button onClick={() => { switchLanguage('fr'); setIsMenuOpen(false); }} className={`px-3 py-1.5 text-sm rounded-full border flex items-center gap-2 ${currentLocale === 'fr' ? 'bg-primary text-white border-primary' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200'}`}>
-                  <img src="https://flagcdn.com/w20/fr.png" srcSet="https://flagcdn.com/w40/fr.png 2x" width="16" alt="FR" className="rounded-sm" /> FR
+                  <img src="/images/flags/france.svg" width="16" alt="FR" className="rounded-sm" /> FR
                 </button>
               </div>
             </div>
@@ -267,24 +267,24 @@ const Navbar = () => {
                   {!pathname.includes('/dashboard') && (
                     <Link href={`/en/${userType === 'DOCTOR' ? 'doctor' : 'patient'}/dashboard`} onClick={() => setIsMenuOpen(false)}>
                       <Button variant="outline" fullWidth>
-                        Dashboard
+                        {t('Dashboard')}
                       </Button>
                     </Link>
                   )}
                   <Button variant="primary" fullWidth onClick={() => { handleLogout(); setIsMenuOpen(false); }}>
-                    Logout
+                    {t('Logout')}
                   </Button>
                 </>
               ) : (
                 <>
                   <Link href={`/en/login`} onClick={() => setIsMenuOpen(false)}>
                     <Button variant="outline" fullWidth>
-                      Login
+                      {t('Login')}
                     </Button>
                   </Link>
                   <Link href={`/en/register`} onClick={() => setIsMenuOpen(false)}>
                     <Button variant="primary" fullWidth>
-                      Register
+                      {t('Register')}
                     </Button>
                   </Link>
                 </>

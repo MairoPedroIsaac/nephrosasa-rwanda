@@ -7,7 +7,7 @@ import { ArrowRight, Check, Lock, Clock, Stethoscope } from 'lucide-react';
 import ZoomImage from '@/components/motion/ZoomImage';
 
 // Counts up once when the number scrolls into view
-const AnimatedCounter = ({ end, suffix = '', prefix = '', duration = 1800 }: { end: number; suffix?: string; prefix?: string; duration?: number }) => {
+const AnimatedCounter = ({ end, suffix = '', duration = 1800 }: { end: number; suffix?: string; duration?: number }) => {
   const [count, setCount] = useState(0);
   const ref = useRef<HTMLSpanElement>(null);
 
@@ -39,48 +39,48 @@ const AnimatedCounter = ({ end, suffix = '', prefix = '', duration = 1800 }: { e
 
   return (
     <span ref={ref} className="tabular">
-      {prefix}{count.toLocaleString()}{suffix}
+      {count.toLocaleString()}{suffix}
     </span>
   );
 };
 
 const stats = [
-  { value: 1000, suffix: '+', label: 'Active Patients' },
-  { value: 50, suffix: '+', label: 'Healthcare Providers' },
-  { value: 85, suffix: '%', label: 'Time Saved' },
-  { value: 5, suffix: 'M+', label: 'Costs Prevented', prefix: '₣' },
+  { value: 0, suffix: ' RWF', label: 'Cost for patients' },
+  { value: 24, suffix: ' h', label: 'Until a share link expires' },
+  { value: 7, suffix: '', label: 'Lab results you can track' },
+  { value: 3, suffix: '', label: 'Languages' },
 ];
 
 const features = [
   { title: 'Longitudinal Vital Tracking', description: 'Track your blood pressure and blood sugar readings across multiple clinic visits over time' },
   { title: 'Kidney Health Tracking', description: 'Log your blood pressure, blood sugar and lab results, and follow how they change over time' },
-  { title: 'Remote Nephrologist Consultation', description: 'Connect directly with Kigali-based specialists without leaving your district when alerts trigger' },
-  { title: 'QR Health Record Sharing', description: 'Securely share your longitudinal health records with any doctor instantly via a QR scan' },
-  { title: 'Mobile Money Payments', description: 'Pay for remote specialist consultations seamlessly using MTN Mobile Money or Airtel Money' },
-  { title: 'SMS Reminders', description: "Automated 7-day and 14-day Africa's Talking SMS alerts ensure you never miss logging your vitals" },
+  { title: 'Remote Nephrologist Consultation', description: 'Ask a verified nephrologist for an online session or a clinic visit' },
+  { title: 'QR Health Record Sharing', description: 'Show a QR code to a verified doctor, see who opened your record, and remove access at any time' },
+  { title: 'Private by Default', description: 'Nobody can open your readings until you share them with a doctor yourself' },
+  { title: 'Your Data, Your Copy', description: 'Download all your readings as a file, or ask us to delete your account' },
 ];
 
 const steps = [
   {
-    title: 'Register & Get Your Personal QR Code',
-    body: 'Create your free account in under 2 minutes. We verify your identity and generate a unique QR code that securely represents your medical identity.',
-    points: ['Free forever for patients', '2-minute registration', 'Secure identity verification', 'Instant QR generation'],
+    title: 'Register & Log Your Readings',
+    body: 'Create your free account and confirm your email. Then log your blood pressure and blood sugar at home, or add lab results after a clinic visit.',
+    points: ['Free for patients', 'Home and clinic readings', 'All your history in one place', 'Works on any phone browser'],
     image: '/images/step-1.jpg',
     alt: 'Patient registering on a phone',
   },
   {
-    title: 'Visit Any Healthcare Facility',
-    body: 'Show your QR code at any registered clinic or hospital. The doctor scans it, requests access to your records, and you approve instantly from your phone.',
-    points: ['Works at any registered facility', 'Patient-controlled access', 'Real-time approval', 'Audit trail for privacy'],
+    title: 'Share With Your Doctor',
+    body: 'Create a QR code and show it to your doctor. Only a doctor we have verified can open your readings, and you can remove their access at any time.',
+    points: ['The code expires after 24 hours', 'Verified doctors only', 'Remove access any time', 'See who opened your record'],
     image: '/images/doctors/doctor-2.jpg',
     alt: 'Doctor ready to scan a patient QR code',
   },
   {
-    title: 'Seamless Care & Payment',
-    body: 'Doctor sees your complete history, provides informed care. Pay instantly via mobile money, receive digital receipts, and your records are updated automatically.',
-    points: ['Complete medical history view', 'Mobile money payments', 'Digital receipts', 'Auto-updated records'],
-    image: '/images/step-3.jpg',
-    alt: 'Paying for a consultation with a phone',
+    title: 'Book a Consultation',
+    body: 'Choose a verified nephrologist, a date and a time. The doctor confirms your request and adds the link for an online session.',
+    points: ['Online or in person', 'Pick your own time', 'Confirmed by the doctor', 'All bookings in one place'],
+    image: '/images/doctors/doctor-4.jpg',
+    alt: 'Doctor ready for a consultation',
   },
 ];
 
@@ -114,7 +114,7 @@ export default function HomePage() {
             </h1>
             
             <p className="text-lg md:text-xl lg:text-2xl mb-8 md:mb-10 text-blue-100 max-w-3xl leading-relaxed">
-              Longitudinal, AI-powered pre-dialysis kidney health monitoring platform for Rwandan adults with hypertension or Type 2 diabetes.
+              Longitudinal pre-dialysis kidney health monitoring platform for Rwandan adults with hypertension or Type 2 diabetes.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 mb-8 md:mb-12">
@@ -144,19 +144,19 @@ export default function HomePage() {
                 <div className="p-2 bg-white/20 rounded-lg">
                   <Check size={18} className="text-green-300" />
                 </div>
-                <span className="font-medium">Bank-Level Security</span>
+                <span className="font-medium">You Control Access</span>
               </div>
               <div className="flex items-center gap-3 text-blue-100">
                 <div className="p-2 bg-white/20 rounded-lg">
                   <Check size={18} className="text-green-300" />
                 </div>
-                <span className="font-medium">Ministry Approved</span>
+                <span className="font-medium">Made for Rwanda</span>
               </div>
               <div className="flex items-center gap-3 text-blue-100">
                 <div className="p-2 bg-white/20 rounded-lg">
                   <Check size={18} className="text-green-300" />
                 </div>
-                <span className="font-medium">AI-Powered Insights</span>
+                <span className="font-medium">Verified Nephrologists</span>
               </div>
             </div>
           </div>
@@ -169,7 +169,7 @@ export default function HomePage() {
           {stats.map((s) => (
             <div key={s.label}>
               <p className="font-display text-4xl lg:text-5xl font-bold tracking-tight">
-                <AnimatedCounter end={s.value} suffix={s.suffix} prefix={s.prefix} />
+                <AnimatedCounter end={s.value} suffix={s.suffix} />
               </p>
               <p className="mt-1 text-sm text-blue-200/70">{s.label}</p>
             </div>
@@ -182,7 +182,7 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tightest leading-[0.95]">
             Why choose NephroSasa.
-            <span className="block text-gray-400 dark:text-gray-500">Transform healthcare experience.</span>
+            <span className="block text-gray-400 dark:text-gray-500">Simple tools for kidney health.</span>
           </h2>
 
           <div className="mt-14 grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-12 lg:gap-16 items-start">
@@ -236,23 +236,23 @@ export default function HomePage() {
       <section className="bg-ink text-white py-24 lg:py-32">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-14 items-center">
           <div>
-            <p className="font-mono text-sm text-primary-light">Security first</p>
+            <p className="font-mono text-sm text-primary-light">Privacy first</p>
             <h2 className="mt-4 font-display text-4xl lg:text-5xl font-extrabold tracking-tightest leading-[0.95]">
-              Built with Rwanda&apos;s trust &amp; security standards
+              Your readings stay yours
             </h2>
             <p className="mt-6 text-lg text-gray-300 max-w-xl">
-              Your health data is protected with enterprise-grade security measures compliant with Rwanda&apos;s Data Protection Law and Ministry of Health guidelines.
+              Your readings are sent over an encrypted connection and shown only to you and the doctors you choose. The privacy policy explains what we keep and why.
             </p>
             <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 border-t border-white/10">
               <div className="py-6 sm:pr-6">
                 <Lock size={20} className="text-primary-light" />
-                <h3 className="mt-4 text-xl font-bold">256-bit Encryption</h3>
-                <p className="mt-1 text-gray-400">Military-grade data protection</p>
+                <h3 className="mt-4 text-xl font-bold">Encrypted Connection</h3>
+                <p className="mt-1 text-gray-400">Between your device and our servers</p>
               </div>
               <div className="py-6 sm:pl-6 border-t sm:border-t-0 sm:border-l border-white/10">
                 <Clock size={20} className="text-primary-light" />
-                <h3 className="mt-4 text-xl font-bold">Real-time Audit Trail</h3>
-                <p className="mt-1 text-gray-400">Track every access to your records</p>
+                <h3 className="mt-4 text-xl font-bold">Access History</h3>
+                <p className="mt-1 text-gray-400">See each time a doctor opens your record</p>
               </div>
             </div>
           </div>
@@ -269,7 +269,7 @@ export default function HomePage() {
             Ready to monitor your kidney health?
           </h2>
           <p className="mt-6 text-lg text-gray-300 max-w-xl">
-            Join thousands of Rwandans using NephroSasa for proactive kidney monitoring.
+            Start with your first blood pressure and blood sugar reading today.
           </p>
           <div className="mt-10 flex flex-col sm:flex-row gap-3">
             <Link href="/en/register/patient" className="group inline-flex items-center justify-center gap-2.5 rounded-full bg-white px-7 py-4 font-semibold text-ink transition-all hover:-translate-y-0.5">
@@ -280,7 +280,7 @@ export default function HomePage() {
               Register as Doctor
             </Link>
           </div>
-          <p className="mt-8 text-sm text-gray-400">No credit card required · Free forever for patients · 24/7 support</p>
+          <p className="mt-8 text-sm text-gray-400">Free for patients</p>
         </div>
       </section>
     </div>

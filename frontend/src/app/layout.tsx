@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Instrument_Sans, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import TranslateProvider from "@/components/shared/TranslateProvider";
+import LanguageProvider from "@/components/shared/LanguageProvider";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], weight: ["500", "600", "700", "800"], variable: "--font-display" });
 const body = Instrument_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-body" });
@@ -9,7 +9,7 @@ const mono = Geist_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: 
 
 export const metadata: Metadata = {
   title: "NephroSasa Rwanda - Monitor Your Kidneys. Before It's Too Late.",
-  description: "Longitudinal, AI-powered pre-dialysis kidney health monitoring platform for Rwandan adults.",
+  description: "Log your blood pressure, blood sugar and lab results, and share them with a verified nephrologist when you choose.",
   icons: {
     icon: [
       { url: '/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
@@ -31,8 +31,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
       <body className="font-sans antialiased">
-        <TranslateProvider />
-        {children}
+        <LanguageProvider>{children}</LanguageProvider>
       </body>
     </html>
   );
