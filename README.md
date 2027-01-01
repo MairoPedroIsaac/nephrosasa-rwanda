@@ -287,7 +287,7 @@ python -m unittest test_load_test
 * Only a verified doctor with the patient's permission can open a record. Each opening is logged and shown to the patient.
 * Pages with an account or health information never load Google Translate. It is used only on Home, About, Contact and Privacy Policy.
 * The login is kept in cookies that scripts cannot read. Eight wrong passwords lock an account for 15 minutes.
-* `RECORD_SHARING_ENABLED=False` on the server switches off all share links and shared records at once.
+* Record sharing is off on the live server until `RECORD_SHARING_ENABLED=True` is set in Render. `False` switches off all share links and shared records at once.
 * Never commit passwords or keys. Production values belong only in Render and Vercel.
 
 ---

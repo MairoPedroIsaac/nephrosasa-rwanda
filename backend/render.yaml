@@ -24,6 +24,7 @@ services:
         value: https://nephrosasa-rwanda.vercel.app
       - key: SENDGRID_API_KEY
         sync: false
-      # Set to False to switch off every share link and patient record at once
-      - key: RECORD_SHARING_ENABLED
-        value: "True"
+      # Optional. Record sharing is off on the live server unless this is True.
+      # False switches off every share link and shared record at once.
+      # - key: RECORD_SHARING_ENABLED
+      #   value: "True"

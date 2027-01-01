@@ -209,8 +209,9 @@ AIRTEL_API_KEY = os.getenv('AIRTEL_API_KEY', '')
 AIRTEL_API_SECRET = os.getenv('AIRTEL_API_SECRET', '')
 
 # Share links last this long and open only for a logged-in, verified doctor.
-# Set RECORD_SHARING_ENABLED=False in Render to switch all sharing off at once.
-RECORD_SHARING_ENABLED = os.getenv('RECORD_SHARING_ENABLED', 'True') == 'True'
+# Off on the live server until the new version has been checked there.
+# RECORD_SHARING_ENABLED in Render, True or False, overrides this at once.
+RECORD_SHARING_ENABLED = os.getenv('RECORD_SHARING_ENABLED', 'False' if ON_SERVER else 'True') == 'True'
 SHARE_LINK_LIFETIME = timedelta(hours=24)
 
 # Saved with each new account. Change it whenever the privacy policy changes.
